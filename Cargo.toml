@@ -65,7 +65,12 @@ elided_lifetimes_in_paths = "deny"
 all = "deny"
 
 [profile.release]
+opt-level = 3
 panic = "abort"
+lto = "fat"
+codegen-units = 1
+strip = true
+debug = false
 
 [profile.dev]
 panic = "abort"

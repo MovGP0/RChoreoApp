@@ -4,6 +4,10 @@
 
 This workspace uses Rust 2024 edition crates and declares `rust-version = "1.96"` as its MSRV in the root `Cargo.toml`. Use Rust 1.96 or newer for local builds.
 
+## Release Builds
+
+Release builds use the root `Cargo.toml` profile with full LTO, one codegen unit, stripped symbols, and panic aborts. Debug builds keep the standard dev profile for iteration, including the `debug-otel` feature for local tracing.
+
 ## Crates
 
 - `crates/shared`: shared Rust logic
