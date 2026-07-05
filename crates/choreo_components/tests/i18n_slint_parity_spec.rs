@@ -35,7 +35,11 @@ fn slint_keys_normalize_to_generated_i18n_catalog_keys() {
         slint_key_to_i18n_key("dancer_swap_dialog_confirm"),
         "DancerSwapDialogConfirm"
     );
-    assert_eq!(slint_key_to_i18n_key("common__cancel"), "CommonCancel");
+    check_eq!(
+        errors,
+        slint_key_to_i18n_key("common__cancel"),
+        "CommonCancel"
+    );
 
     assert_no_errors(errors);
 }
@@ -61,7 +65,11 @@ fn slint_translation_bridge_resolves_open_port_strings_from_catalog() {
         translate_slint("en", "dancer_swap_dialog_confirm"),
         Some("Swap")
     );
-    assert_eq!(translate_slint("en", "common_cancel"), Some("Cancel"));
+    check_eq!(
+        errors,
+        translate_slint("en", "common_cancel"),
+        Some("Cancel")
+    );
 
     assert_no_errors(errors);
 }

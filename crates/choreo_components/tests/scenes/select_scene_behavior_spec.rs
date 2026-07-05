@@ -1,4 +1,4 @@
-use super::actions::ScenesAction;
+﻿use super::actions::ScenesAction;
 use super::choreography_with_scenes;
 use super::create_state;
 use super::reducer::reduce;
@@ -20,7 +20,8 @@ macro_rules! check_eq {
 
 macro_rules! check {
     ($errors:expr, $condition:expr) => {
-        if !$condition {
+        if $condition {
+        } else {
             $errors.push(format!("condition failed: {}", stringify!($condition)));
         }
     };

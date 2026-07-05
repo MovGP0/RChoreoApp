@@ -1,4 +1,4 @@
-use crate::main_page_drawer_host::Report;
+﻿use crate::main_page_drawer_host::Report;
 use crate::main_page_drawer_host::actions::MainPageDrawerHostAction;
 use crate::main_page_drawer_host::reducer::MainPageDrawerHostEffect;
 use crate::main_page_drawer_host::reducer::reduce;
@@ -20,7 +20,8 @@ macro_rules! check_eq {
 
 macro_rules! check {
     ($errors:expr, $condition:expr) => {
-        if !$condition {
+        if $condition {
+        } else {
             $errors.push(format!("condition failed: {}", stringify!($condition)));
         }
     };
@@ -49,8 +50,13 @@ fn overlay_click_behavior_spec() {
                 &mut state,
                 MainPageDrawerHostAction::SetTopInset { top_inset: -12.0 },
             );
-            assert!(effects.is_empty());
-            assert_eq!(state.top_inset, 0.0);
+
+            let mut errors = Vec::new();
+
+            check!(errors, effects.is_empty());
+            check_eq!(errors, state.top_inset, 0.0);
+
+            assert_no_errors(errors);
         });
 
         spec.it(

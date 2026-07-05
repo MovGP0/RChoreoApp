@@ -46,7 +46,7 @@ fn navigate_main_to_dancers_spec() {
             |_| {
                 let mut state = ChoreoMainState::default();
                 let mut errors = Vec::new();
-                let initial_content = state.content.clone();
+                let initial_content = state.content;
 
                 check_eq!(errors, initial_content, MainContent::Main);
                 reduce(&mut state, ChoreoMainAction::NavigateToDancers);

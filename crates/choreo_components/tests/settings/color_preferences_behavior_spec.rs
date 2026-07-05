@@ -25,7 +25,8 @@ fn color_preferences_behavior_spec() {
 
         macro_rules! check {
             ($errors:expr, $condition:expr) => {
-                if !$condition {
+                if $condition {
+                } else {
                     $errors.push(format!("condition failed: {}", stringify!($condition)));
                 }
             };

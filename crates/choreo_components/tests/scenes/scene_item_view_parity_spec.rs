@@ -1,4 +1,4 @@
-use egui::Color32;
+﻿use egui::Color32;
 use egui::Rect;
 use egui::pos2;
 use egui::vec2;
@@ -43,7 +43,8 @@ macro_rules! check_ne {
 
 macro_rules! check {
     ($errors:expr, $condition:expr) => {
-        if !$condition {
+        if $condition {
+        } else {
             $errors.push(format!("condition failed: {}", stringify!($condition)));
         }
     };

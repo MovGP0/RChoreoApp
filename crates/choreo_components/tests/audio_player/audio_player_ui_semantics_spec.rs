@@ -1,4 +1,4 @@
-use choreo_components::audio_player::ui::audio_player_fixed_controls_width_px;
+﻿use choreo_components::audio_player::ui::audio_player_fixed_controls_width_px;
 use choreo_components::audio_player::ui::denormalize_speed_from_slider_value;
 use choreo_components::audio_player::ui::link_icon_name;
 use choreo_components::audio_player::ui::link_icon_svg;
@@ -23,7 +23,8 @@ macro_rules! check_eq {
 
 macro_rules! check {
     ($errors:expr, $condition:expr) => {
-        if !$condition {
+        if $condition {
+        } else {
             $errors.push(format!("condition failed: {}", stringify!($condition)));
         }
     };

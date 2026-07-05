@@ -1,4 +1,4 @@
-use choreo_components::material::icons;
+﻿use choreo_components::material::icons;
 use choreo_components::material::icons::UiIconKey;
 
 macro_rules! check_eq {
@@ -17,7 +17,8 @@ macro_rules! check_eq {
 
 macro_rules! check {
     ($errors:expr, $condition:expr) => {
-        if !$condition {
+        if $condition {
+        } else {
             $errors.push(format!("condition failed: {}", stringify!($condition)));
         }
     };
@@ -127,18 +128,22 @@ fn component_icon_svgs_resolve_from_slint_catalog_assets() {
 #[test]
 fn slint_name_resolver_returns_catalog_entries() {
     let resolved = icons::from_slint_name("PlayCircle").expect("PlayCircle should resolve");
-    assert_eq!(resolved.token, "play_circle");
+    let mut errors = Vec::new();
+
+    check_eq!(errors, resolved.token, "play_circle");
 
     let resolved =
         icons::from_slint_name("TableRowPlusBefore").expect("TableRowPlusBefore should resolve");
-    assert_eq!(resolved.token, "add_row_above");
+    check_eq!(errors, resolved.token, "add_row_above");
 
     let resolved = icons::from_slint_name("AccountGroup").expect("AccountGroup should resolve");
-    assert_eq!(resolved.token, "groups");
+    check_eq!(errors, resolved.token, "groups");
 
     let resolved = icons::from_slint_name("AccountMultipleMinus")
         .expect("AccountMultipleMinus should resolve");
-    assert_eq!(resolved.token, "group_remove");
+    check_eq!(errors, resolved.token, "group_remove");
 
-    assert!(icons::from_slint_name("DoesNotExist").is_none());
+    check!(errors, icons::from_slint_name("DoesNotExist").is_none());
+
+    assert_no_errors(errors);
 }

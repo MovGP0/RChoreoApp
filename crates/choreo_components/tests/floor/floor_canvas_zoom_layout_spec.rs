@@ -66,10 +66,10 @@ fn check_measurement_scales_like_panel_dimension_between(
     label: &str,
     measure: impl Fn(&FloorState) -> f64,
     panel_measure: impl Fn(&FloorState) -> f64,
-    zoom_from: f64,
-    zoom_to: f64,
+    zoom_range: (f64, f64),
     epsilon: f64,
 ) {
+    let (zoom_from, zoom_to) = zoom_range;
     let before = measure_at_zoom(state, zoom_from, &measure);
     let after = measure_at_zoom(state, zoom_to, &measure);
     let panel_before = measure_at_zoom(state, zoom_from, &panel_measure);
@@ -236,8 +236,7 @@ fn floor_canvas_zoom_layout_scales_layout_metrics_for_zoom_in_and_out() {
         "legend_content_padding_left_vs_width",
         |s| s.metrics.legend_content_padding_left,
         |s| s.metrics.legend_panel_width,
-        ZOOM_BEFORE,
-        ZOOM_AFTER,
+        (ZOOM_BEFORE, ZOOM_AFTER),
         EPSILON,
     );
     check_measurement_scales_like_panel_dimension_between(
@@ -246,8 +245,7 @@ fn floor_canvas_zoom_layout_scales_layout_metrics_for_zoom_in_and_out() {
         "legend_content_padding_left_vs_width_zoom_out",
         |s| s.metrics.legend_content_padding_left,
         |s| s.metrics.legend_panel_width,
-        ZOOM_BEFORE,
-        ZOOM_OUT,
+        (ZOOM_BEFORE, ZOOM_OUT),
         EPSILON,
     );
     check_measurement_scales_like_panel_dimension_between(
@@ -256,8 +254,7 @@ fn floor_canvas_zoom_layout_scales_layout_metrics_for_zoom_in_and_out() {
         "legend_content_padding_top_vs_height",
         |s| s.metrics.legend_content_padding_top,
         |s| s.metrics.legend_panel_height,
-        ZOOM_BEFORE,
-        ZOOM_AFTER,
+        (ZOOM_BEFORE, ZOOM_AFTER),
         EPSILON,
     );
     check_measurement_scales_like_panel_dimension_between(
@@ -266,8 +263,7 @@ fn floor_canvas_zoom_layout_scales_layout_metrics_for_zoom_in_and_out() {
         "legend_content_padding_top_vs_height_zoom_out",
         |s| s.metrics.legend_content_padding_top,
         |s| s.metrics.legend_panel_height,
-        ZOOM_BEFORE,
-        ZOOM_OUT,
+        (ZOOM_BEFORE, ZOOM_OUT),
         EPSILON,
     );
     check_measurement_scales_like_panel_dimension_between(
@@ -276,8 +272,7 @@ fn floor_canvas_zoom_layout_scales_layout_metrics_for_zoom_in_and_out() {
         "legend_content_padding_right_vs_width",
         |s| s.metrics.legend_content_padding_right,
         |s| s.metrics.legend_panel_width,
-        ZOOM_BEFORE,
-        ZOOM_AFTER,
+        (ZOOM_BEFORE, ZOOM_AFTER),
         EPSILON,
     );
     check_measurement_scales_like_panel_dimension_between(
@@ -286,8 +281,7 @@ fn floor_canvas_zoom_layout_scales_layout_metrics_for_zoom_in_and_out() {
         "legend_content_padding_right_vs_width_zoom_out",
         |s| s.metrics.legend_content_padding_right,
         |s| s.metrics.legend_panel_width,
-        ZOOM_BEFORE,
-        ZOOM_OUT,
+        (ZOOM_BEFORE, ZOOM_OUT),
         EPSILON,
     );
     check_measurement_scales_like_panel_dimension_between(
@@ -296,8 +290,7 @@ fn floor_canvas_zoom_layout_scales_layout_metrics_for_zoom_in_and_out() {
         "legend_content_padding_bottom_vs_height",
         |s| s.metrics.legend_content_padding_bottom,
         |s| s.metrics.legend_panel_height,
-        ZOOM_BEFORE,
-        ZOOM_AFTER,
+        (ZOOM_BEFORE, ZOOM_AFTER),
         EPSILON,
     );
     check_measurement_scales_like_panel_dimension_between(
@@ -306,8 +299,7 @@ fn floor_canvas_zoom_layout_scales_layout_metrics_for_zoom_in_and_out() {
         "legend_content_padding_bottom_vs_height_zoom_out",
         |s| s.metrics.legend_content_padding_bottom,
         |s| s.metrics.legend_panel_height,
-        ZOOM_BEFORE,
-        ZOOM_OUT,
+        (ZOOM_BEFORE, ZOOM_OUT),
         EPSILON,
     );
 

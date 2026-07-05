@@ -1,4 +1,4 @@
-use std::cell::RefCell;
+﻿use std::cell::RefCell;
 use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
@@ -45,7 +45,8 @@ macro_rules! check_eq {
 
 macro_rules! check {
     ($errors:expr, $condition:expr) => {
-        if !$condition {
+        if $condition {
+        } else {
             $errors.push(format!("condition failed: {}", stringify!($condition)));
         }
     };
@@ -320,10 +321,11 @@ fn binding_opens_audio_file_and_toggles_play_pause_from_main_audio_actions() {
         trace_context: None,
     });
 
+    let mut errors = Vec::new();
+
     {
         let state = binding.state();
         let state = state.borrow();
-        let mut errors = Vec::new();
 
         check_eq!(
             errors,
@@ -336,8 +338,6 @@ fn binding_opens_audio_file_and_toggles_play_pause_from_main_audio_actions() {
         check!(errors, state.audio_player_state.has_player);
         check!(errors, state.is_audio_player_open);
         check!(errors, !state.audio_player_state.is_playing);
-
-        assert_no_errors(errors);
     }
 
     binding.dispatch(ChoreoMainAction::AudioPlayerAction(
@@ -354,7 +354,6 @@ fn binding_opens_audio_file_and_toggles_play_pause_from_main_audio_actions() {
 
     let state = binding.state();
     let state = state.borrow();
-    let mut errors = Vec::new();
 
     check!(errors, state.audio_player_state.has_player);
     check!(errors, became_playing);
@@ -382,18 +381,17 @@ fn binding_tick_clears_pending_seek_only_after_runtime_acknowledges_position() {
         AudioPlayerAction::PositionDragCompleted { position: 0.25 },
     ));
 
+    let mut errors = Vec::new();
+
     {
         let state = binding.state();
         let state = state.borrow();
-        let mut errors = Vec::new();
 
         check_eq!(
             errors,
             state.audio_player_state.pending_seek_position,
             Some(0.25)
         );
-
-        assert_no_errors(errors);
     }
 
     let acknowledged = wait_until(
@@ -412,7 +410,6 @@ fn binding_tick_clears_pending_seek_only_after_runtime_acknowledges_position() {
 
     let state = binding.state();
     let state = state.borrow();
-    let mut errors = Vec::new();
 
     check!(errors, acknowledged);
     check!(

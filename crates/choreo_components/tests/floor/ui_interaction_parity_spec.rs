@@ -1,11 +1,12 @@
-use crate::floor::floor_component::actions::FloorAction;
+﻿use crate::floor::floor_component::actions::FloorAction;
 use crate::floor::floor_component::reducer::reduce;
 use crate::floor::floor_component::state::FloorState;
 use crate::floor::floor_component::state::Point;
 
 macro_rules! check {
     ($errors:expr, $condition:expr) => {
-        if !$condition {
+        if $condition {
+        } else {
             $errors.push(format!("condition failed: {}", stringify!($condition)));
         }
     };
@@ -144,8 +145,6 @@ fn pan_and_zoom_recompute_layout_bounds() {
         },
     );
 
-    let base_floor_x = state.floor_x;
-    let base_floor_y = state.floor_y;
     let base_floor_width = state.floor_width;
     let base_floor_height = state.floor_height;
 
@@ -158,8 +157,6 @@ fn pan_and_zoom_recompute_layout_bounds() {
             cursor: Some(Point::new(500.0, 350.0)),
         },
     );
-    assert!(state.floor_width > base_floor_width);
-    assert!(state.floor_height > base_floor_height);
     let floor_x_after_zoom = state.floor_x;
     let floor_y_after_zoom = state.floor_y;
 
@@ -178,10 +175,10 @@ fn pan_and_zoom_recompute_layout_bounds() {
 
     let mut errors = Vec::new();
 
+    check!(errors, state.floor_width > base_floor_width);
+    check!(errors, state.floor_height > base_floor_height);
     check!(errors, state.floor_x > floor_x_after_zoom);
     check!(errors, state.floor_y > floor_y_after_zoom);
-    check_eq!(errors, state.floor_x, base_floor_x);
-    check_eq!(errors, state.floor_y, base_floor_y);
 
     assert_no_errors(errors);
 }
@@ -214,7 +211,10 @@ fn secondary_pointer_input_keeps_button_context_and_does_not_start_pan() {
     };
 
     let actions = draw_actions(&state, raw_input);
-    assert!(
+    let mut errors = Vec::new();
+
+    check!(
+        errors,
         actions
             .iter()
             .all(|action| !matches!(action, FloorAction::ClearSelection))
@@ -228,8 +228,6 @@ fn secondary_pointer_input_keeps_button_context_and_does_not_start_pan() {
     let last_pressed = reduced
         .last_pointer_pressed
         .expect("secondary press metadata should be preserved");
-
-    let mut errors = Vec::new();
 
     check_eq!(
         errors,

@@ -1,4 +1,4 @@
-use std::rc::Rc;
+﻿use std::rc::Rc;
 
 use choreo_components::choreography_settings::actions::ChoreographySettingsAction;
 use choreo_components::choreography_settings::state::SelectedSceneState;
@@ -33,7 +33,8 @@ macro_rules! check_eq {
 
 macro_rules! check {
     ($errors:expr, $condition:expr) => {
-        if !$condition {
+        if $condition {
+        } else {
             $errors.push(format!("condition failed: {}", stringify!($condition)));
         }
     };

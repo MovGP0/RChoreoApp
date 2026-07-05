@@ -1,4 +1,4 @@
-use crate::drawer_host::actions::DrawerHostAction;
+﻿use crate::drawer_host::actions::DrawerHostAction;
 use crate::drawer_host::reducer::reduce;
 use crate::drawer_host::state::DrawerHostOpenMode;
 use crate::drawer_host::state::DrawerHostState;
@@ -22,7 +22,8 @@ macro_rules! check_eq {
 
 macro_rules! check {
     ($errors:expr, $condition:expr) => {
-        if !$condition {
+        if $condition {
+        } else {
             $errors.push(format!("condition failed: {}", stringify!($condition)));
         }
     };

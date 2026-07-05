@@ -1,4 +1,4 @@
-use super::actions::PreferencesAction;
+﻿use super::actions::PreferencesAction;
 use super::create_state;
 use super::reducer::reduce;
 
@@ -6,7 +6,8 @@ use super::reducer::reduce;
 fn toggle_bool_flips_from_default_and_existing_values() {
     macro_rules! check {
         ($errors:expr, $condition:expr) => {
-            if !$condition {
+            if $condition {
+        } else {
                 $errors.push(format!(
                     "assertion failed: {}",
                     stringify!($condition)

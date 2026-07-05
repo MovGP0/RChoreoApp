@@ -1,4 +1,4 @@
-use std::fs;
+﻿use std::fs;
 use std::rc::Rc;
 use std::sync::mpsc::channel;
 use std::time::SystemTime;
@@ -38,7 +38,8 @@ macro_rules! check_eq {
 
 macro_rules! check {
     ($errors:expr, $condition:expr) => {
-        if !$condition {
+        if $condition {
+        } else {
             $errors.push(format!("condition failed: {}", stringify!($condition)));
         }
     };
@@ -130,22 +131,27 @@ fn pipeline_links_scene_and_publishes_position_changed_event() {
 
     let preferences = Rc::new(InMemoryPreferences::new());
     let global_state = GlobalStateActor::new();
-    assert!(global_state.try_update(|state| {
-        state.scenes = vec![
-            scene_view_model(1, "A", Some(1.0)),
-            scene_view_model(2, "B", None),
-            scene_view_model(3, "C", Some(5.0)),
-        ];
-        state.selected_scene = state.scenes.get(1).cloned();
-        state.choreography = ChoreographyModel {
-            scenes: vec![
-                scene_model(1, "A", Some("1.0")),
-                scene_model(2, "B", None),
-                scene_model(3, "C", Some("5.0")),
-            ],
-            ..ChoreographyModel::default()
-        };
-    }));
+    let mut errors = Vec::new();
+
+    check!(
+        errors,
+        global_state.try_update(|state| {
+            state.scenes = vec![
+                scene_view_model(1, "A", Some(1.0)),
+                scene_view_model(2, "B", None),
+                scene_view_model(3, "C", Some(5.0)),
+            ];
+            state.selected_scene = state.scenes.get(1).cloned();
+            state.choreography = ChoreographyModel {
+                scenes: vec![
+                    scene_model(1, "A", Some("1.0")),
+                    scene_model(2, "B", None),
+                    scene_model(3, "C", Some("5.0")),
+                ],
+                ..ChoreographyModel::default()
+            };
+        })
+    );
 
     let pipeline = build_audio_player_pipeline(AudioPlayerPipelineDependencies {
         global_state_store: Rc::clone(&global_state),
@@ -162,7 +168,6 @@ fn pipeline_links_scene_and_publishes_position_changed_event() {
         ..AudioPlayerState::default()
     };
     let mut runtime = AudioPlayerRuntime::new(AudioPlayerBackend::Rodio);
-    let mut errors = Vec::new();
 
     pipeline.ticks.poll(&mut state, &mut runtime);
 

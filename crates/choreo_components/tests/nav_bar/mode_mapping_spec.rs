@@ -1,4 +1,4 @@
-use crate::nav_bar::nav_bar_component::state::InteractionMode;
+﻿use crate::nav_bar::nav_bar_component::state::InteractionMode;
 use crate::nav_bar::nav_bar_component::state::mode_index;
 use crate::nav_bar::nav_bar_component::state::mode_option_from_index;
 
@@ -18,7 +18,8 @@ macro_rules! check_eq {
 
 macro_rules! check {
     ($errors:expr, $condition:expr) => {
-        if !$condition {
+        if $condition {
+        } else {
             $errors.push(format!("condition failed: {}", stringify!($condition)));
         }
     };

@@ -1,4 +1,4 @@
-use super::actions::ScenesAction;
+﻿use super::actions::ScenesAction;
 use super::create_state;
 use super::ui::navigate_dancers_icon;
 use super::ui::navigate_settings_icon;
@@ -29,7 +29,8 @@ macro_rules! check_eq {
 
 macro_rules! check {
     ($errors:expr, $condition:expr) => {
-        if !$condition {
+        if $condition {
+        } else {
             $errors.push(format!("condition failed: {}", stringify!($condition)));
         }
     };

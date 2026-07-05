@@ -1,4 +1,4 @@
-use crate::dancers::state::DancerState;
+﻿use crate::dancers::state::DancerState;
 use crate::dancers::state::DancersState;
 use crate::dancers::state::RoleState;
 use crate::dancers::state::transparent_color;
@@ -27,7 +27,8 @@ macro_rules! check_eq {
 
 macro_rules! check {
     ($errors:expr, $condition:expr) => {
-        if !$condition {
+        if $condition {
+        } else {
             $errors.push(format!("condition failed: {}", stringify!($condition)));
         }
     };

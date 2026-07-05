@@ -1,4 +1,4 @@
-use super::actions::ChoreographySettingsAction;
+﻿use super::actions::ChoreographySettingsAction;
 use super::actions::UpdateSelectedSceneAction;
 use super::color;
 use super::create_state;
@@ -22,7 +22,8 @@ macro_rules! check_eq {
 
 macro_rules! check {
     ($errors:expr, $condition:expr) => {
-        if !$condition {
+        if $condition {
+        } else {
             $errors.push(format!("condition failed: {}", stringify!($condition)));
         }
     };

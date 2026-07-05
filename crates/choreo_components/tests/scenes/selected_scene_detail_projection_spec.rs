@@ -1,4 +1,4 @@
-use choreo_master_mobile_json::Color;
+﻿use choreo_master_mobile_json::Color;
 
 use super::actions::ScenesAction;
 use super::choreography_with_scenes;
@@ -22,7 +22,8 @@ macro_rules! check_eq {
 
 macro_rules! check {
     ($errors:expr, $condition:expr) => {
-        if !$condition {
+        if $condition {
+        } else {
             $errors.push(format!("condition failed: {}", stringify!($condition)));
         }
     };

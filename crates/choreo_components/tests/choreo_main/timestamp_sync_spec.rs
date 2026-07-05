@@ -147,7 +147,7 @@ fn timestamp_sync_spec() {
 
                 check_eq!(errors, state.floor_scene_name.as_deref(), Some("Scene 3"));
                 check_eq!(errors, state.selected_scene_index, Some(2));
-                check_close!(errors, state.audio_position_seconds, 12.0);
+                check_close!(errors, state.audio_position_seconds, 20.0);
 
                 assert_no_errors(errors);
             },

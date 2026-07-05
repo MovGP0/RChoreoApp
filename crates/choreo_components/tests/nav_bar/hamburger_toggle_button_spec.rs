@@ -14,6 +14,23 @@ use choreo_components::material::styling::material_animations::MaterialAnimation
 use choreo_components::material::styling::material_animations::MaterialAnimations;
 use choreo_components::material::styling::material_style_metrics::material_style_metrics;
 
+macro_rules! check {
+    ($errors:expr, $condition:expr) => {
+        if $condition {
+        } else {
+            $errors.push(format!("condition failed: {}", stringify!($condition)));
+        }
+    };
+}
+
+fn assert_no_errors(errors: Vec<String>) {
+    assert!(
+        errors.is_empty(),
+        "Assertion failures:\n{}",
+        errors.join("\n")
+    );
+}
+
 #[test]
 fn unchecked_geometry_keeps_three_parallel_bars() {
     let rect = Rect::from_min_size(pos2(0.0, 0.0), vec2(48.0, 48.0));
@@ -21,7 +38,8 @@ fn unchecked_geometry_keeps_three_parallel_bars() {
 
     macro_rules! check {
         ($errors:expr, $condition:expr) => {
-            if !$condition {
+            if $condition {
+            } else {
                 $errors.push(format!("{} is false", stringify!($condition)));
             }
         };
@@ -79,7 +97,8 @@ fn checked_geometry_collapses_top_and_bottom_to_middle_with_rotations() {
 
     macro_rules! check {
         ($errors:expr, $condition:expr) => {
-            if !$condition {
+            if $condition {
+            } else {
                 $errors.push(format!("{} is false", stringify!($condition)));
             }
         };
@@ -114,7 +133,8 @@ fn partial_transition_geometry_interpolates_between_unchecked_and_checked() {
 
     macro_rules! check {
         ($errors:expr, $condition:expr) => {
-            if !$condition {
+            if $condition {
+            } else {
                 $errors.push(format!("{} is false", stringify!($condition)));
             }
         };
@@ -264,7 +284,11 @@ fn hamburger_button_uses_shared_material_animation_specs() {
 
 #[test]
 fn toggle_on_click_matches_slint_toggle_semantics() {
-    assert!(toggled_state_after_click(false, true, true));
-    assert!(!toggled_state_after_click(false, false, true));
-    assert!(!toggled_state_after_click(false, true, false));
+    let mut errors = Vec::new();
+
+    check!(errors, toggled_state_after_click(false, true, true));
+    check!(errors, !toggled_state_after_click(false, false, true));
+    check!(errors, !toggled_state_after_click(false, true, false));
+
+    assert_no_errors(errors);
 }

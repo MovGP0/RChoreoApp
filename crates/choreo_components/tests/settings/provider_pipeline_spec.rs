@@ -27,7 +27,8 @@ fn provider_pipeline_spec() {
 
             macro_rules! check {
                 ($condition:expr) => {
-                    if !$condition {
+                    if $condition {
+                    } else {
                         errors.push(format!("condition failed: {}", stringify!($condition)));
                     }
                 };

@@ -1,4 +1,4 @@
-use choreo_components::choreo_info::messages::ChoreoInfoAction;
+﻿use choreo_components::choreo_info::messages::ChoreoInfoAction;
 use choreo_components::choreo_info::state::ChoreoInfoState;
 use choreo_components::choreo_info::ui::ChoreoInfoLabels;
 use choreo_components::choreo_info::ui::choreo_date_text;
@@ -22,7 +22,8 @@ macro_rules! check_eq {
 
 macro_rules! check {
     ($errors:expr, $condition:expr) => {
-        if !$condition {
+        if $condition {
+        } else {
             $errors.push(format!("condition failed: {}", stringify!($condition)));
         }
     };

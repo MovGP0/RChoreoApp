@@ -118,7 +118,8 @@ fn save_choreo_requires_existing_file_for_enablement_parity() {
 
     macro_rules! check {
         ($errors:expr, $condition:expr) => {
-            if !$condition {
+            if $condition {
+            } else {
                 $errors.push(format!("{} is false", stringify!($condition)));
             }
         };

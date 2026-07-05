@@ -1,4 +1,4 @@
-use crate::main_page::Report;
+﻿use crate::main_page::Report;
 use choreo_components::main_page::ui::audio_panel_layer_order;
 use choreo_components::main_page::ui::top_bar_layer_order;
 use material3::components::drawer_host::ui::content_layer_order;
@@ -21,7 +21,8 @@ macro_rules! check_eq {
 
 macro_rules! check {
     ($errors:expr, $condition:expr) => {
-        if !$condition {
+        if $condition {
+        } else {
             $errors.push(format!("condition failed: {}", stringify!($condition)));
         }
     };

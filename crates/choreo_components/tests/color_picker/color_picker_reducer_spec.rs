@@ -1,4 +1,4 @@
-use egui::Color32;
+﻿use egui::Color32;
 
 use std::f64::consts::FRAC_1_SQRT_2;
 
@@ -25,7 +25,8 @@ macro_rules! check_eq {
 
 macro_rules! check {
     ($errors:expr, $condition:expr) => {
-        if !$condition {
+        if $condition {
+        } else {
             $errors.push(format!("condition failed: {}", stringify!($condition)));
         }
     };

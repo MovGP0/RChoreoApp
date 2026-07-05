@@ -14,6 +14,28 @@ use crate::nav_bar::nav_bar_component::ui::settings_button;
 use crate::nav_bar::nav_bar_component::ui::settings_button_checked;
 use crate::nav_bar::nav_bar_component::ui::top_bar_action_count;
 
+macro_rules! check_eq {
+    ($errors:expr, $left:expr, $right:expr) => {
+        if $left != $right {
+            $errors.push(format!(
+                "{} != {} (left = {:?}, right = {:?})",
+                stringify!($left),
+                stringify!($right),
+                $left,
+                $right
+            ));
+        }
+    };
+}
+
+fn assert_no_errors(errors: Vec<String>) {
+    assert!(
+        errors.is_empty(),
+        "Assertion failures:\n{}",
+        errors.join("\n")
+    );
+}
+
 #[test]
 fn nav_bar_ui_draw_executes_without_panicking() {
     let state = NavBarState::default();
@@ -112,7 +134,8 @@ fn toggle_icon_buttons_reflect_original_checked_state_mappings() {
     let mut errors = Vec::new();
     macro_rules! check {
         ($errors:expr, $condition:expr) => {
-            if !$condition {
+            if $condition {
+            } else {
                 $errors.push(format!("assertion failed: {}", stringify!($condition)));
             }
         };
@@ -226,11 +249,16 @@ fn nav_bar_exposes_all_mode_options_in_order() {
 #[test]
 fn nav_bar_top_bar_actions_keep_expected_order() {
     let state = NavBarState::default();
-    assert_eq!(top_bar_action_count(), 6);
-    assert_eq!(
+    let mut errors = Vec::new();
+
+    check_eq!(errors, top_bar_action_count(), 6);
+    check_eq!(
+        errors,
         action_button_tokens(&state),
         ["menu", "edit", "home", "image", "play_circle"]
     );
+
+    assert_no_errors(errors);
 }
 
 #[test]

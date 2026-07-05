@@ -1,4 +1,4 @@
-use crate::floor::floor_component::AudioInterpolationInput;
+﻿use crate::floor::floor_component::AudioInterpolationInput;
 use crate::floor::floor_component::FloorAdapter;
 use crate::floor::floor_component::FloorAdapterInput;
 use crate::floor::floor_component::FloorPointerEventSenders;
@@ -30,7 +30,8 @@ macro_rules! check_eq {
 
 macro_rules! check {
     ($errors:expr, $condition:expr) => {
-        if !$condition {
+        if $condition {
+        } else {
             $errors.push(format!("condition failed: {}", stringify!($condition)));
         }
     };

@@ -1,4 +1,4 @@
-use crate::dancers;
+﻿use crate::dancers;
 use crate::dancers::Report;
 use egui::Color32;
 use material3::components::drawer_host::state::DrawerHostOpenMode;
@@ -19,7 +19,8 @@ macro_rules! check_eq {
 
 macro_rules! check {
     ($errors:expr, $condition:expr) => {
-        if !$condition {
+        if $condition {
+        } else {
             $errors.push(format!("condition failed: {}", stringify!($condition)));
         }
     };

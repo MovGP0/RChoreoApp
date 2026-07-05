@@ -1,4 +1,4 @@
-use crate::floor::floor_component::actions::FloorAction;
+﻿use crate::floor::floor_component::actions::FloorAction;
 use crate::floor::floor_component::reducer::reduce;
 use crate::floor::floor_component::state::FloorState;
 use crate::floor::floor_component::state::Point;
@@ -21,7 +21,8 @@ macro_rules! check_eq {
 
 macro_rules! check {
     ($errors:expr, $condition:expr) => {
-        if !$condition {
+        if $condition {
+        } else {
             $errors.push(format!("condition failed: {}", stringify!($condition)));
         }
     };

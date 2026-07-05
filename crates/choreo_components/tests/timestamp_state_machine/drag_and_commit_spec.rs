@@ -1,4 +1,4 @@
-macro_rules! check_eq {
+﻿macro_rules! check_eq {
     ($errors:expr, $left:expr, $right:expr) => {
         if $left != $right {
             $errors.push(format!(
@@ -14,7 +14,8 @@ macro_rules! check_eq {
 
 macro_rules! check {
     ($errors:expr, $condition:expr) => {
-        if !$condition {
+        if $condition {
+        } else {
             $errors.push(format!("condition failed: {}", stringify!($condition)));
         }
     };

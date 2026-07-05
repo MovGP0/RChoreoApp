@@ -1,4 +1,4 @@
-use choreo_components::behavior::Behavior;
+﻿use choreo_components::behavior::Behavior;
 use choreo_components::slider_with_ticks::SliderWithTicksBehavior;
 use choreo_components::slider_with_ticks::SliderWithTicksViewModel;
 use choreo_components::slider_with_ticks::ui::slider_value_change_is_dragging;
@@ -20,7 +20,8 @@ macro_rules! check_eq {
 
 macro_rules! check {
     ($errors:expr, $condition:expr) => {
-        if !$condition {
+        if $condition {
+        } else {
             $errors.push(format!("condition failed: {}", stringify!($condition)));
         }
     };
@@ -95,7 +96,11 @@ fn slider_value_change_is_dragging_is_false_for_keyboard_or_programmatic_changes
 
 #[test]
 fn slider_value_change_is_dragging_is_true_when_drag_lifecycle_is_active() {
-    assert!(slider_value_change_is_dragging(false, true, false));
-    assert!(slider_value_change_is_dragging(true, false, false));
-    assert!(slider_value_change_is_dragging(false, false, true));
+    let mut errors = Vec::new();
+
+    check!(errors, slider_value_change_is_dragging(false, true, false));
+    check!(errors, slider_value_change_is_dragging(true, false, false));
+    check!(errors, slider_value_change_is_dragging(false, false, true));
+
+    assert_no_errors(errors);
 }

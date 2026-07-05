@@ -1,4 +1,4 @@
-use super::Report;
+﻿use super::Report;
 use super::actions::AppShellAction;
 use super::effects::AppShellEffect;
 use super::reducer::reduce;
@@ -20,7 +20,8 @@ macro_rules! check_eq {
 
 macro_rules! check {
     ($errors:expr, $condition:expr) => {
-        if !$condition {
+        if $condition {
+        } else {
             $errors.push(format!("condition failed: {}", stringify!($condition)));
         }
     };

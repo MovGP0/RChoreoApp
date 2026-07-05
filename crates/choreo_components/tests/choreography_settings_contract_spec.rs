@@ -1,4 +1,4 @@
-use choreo_components::choreography_settings::actions::ChoreographySettingsAction;
+﻿use choreo_components::choreography_settings::actions::ChoreographySettingsAction;
 use choreo_components::choreography_settings::actions::from_command;
 use choreo_components::choreography_settings::messages::ChoreographySettingsCommand;
 use choreo_components::choreography_settings::reducer::reduce;
@@ -14,14 +14,6 @@ macro_rules! check_eq {
                 $left,
                 $right
             ));
-        }
-    };
-}
-
-macro_rules! check {
-    ($errors:expr, $condition:expr) => {
-        if !$condition {
-            $errors.push(format!("condition failed: {}", stringify!($condition)));
         }
     };
 }

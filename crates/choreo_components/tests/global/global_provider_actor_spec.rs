@@ -1,4 +1,4 @@
-use std::cell::Cell;
+﻿use std::cell::Cell;
 use std::rc::Rc;
 
 use choreo_components::global::GlobalProvider;
@@ -25,7 +25,8 @@ macro_rules! check_eq {
 
 macro_rules! check {
     ($errors:expr, $condition:expr) => {
-        if !$condition {
+        if $condition {
+        } else {
             $errors.push(format!("condition failed: {}", stringify!($condition)));
         }
     };
@@ -154,25 +155,29 @@ fn global_state_defaults_and_scene_view_fields_match_original_responsibilities()
 #[test]
 fn actor_stores_scene_view_models_separately_from_selected_scene_model() {
     let actor = GlobalStateActor::new();
+    let mut errors = Vec::new();
 
-    assert!(actor.try_update(|state| {
-        let mut scene = SceneViewModel::new(SceneId(7), "Bridge", Color::transparent());
-        scene.timestamp = Some(12.3);
-        state.scenes = vec![scene.clone()];
-        state.selected_scene = Some(scene);
-        state.selected_scene_model = Some(choreo_models::SceneModel {
-            scene_id: SceneId(7),
-            positions: Vec::new(),
-            name: "Bridge".to_string(),
-            text: Some("raw".to_string()),
-            fixed_positions: false,
-            timestamp: Some("12.3".to_string()),
-            variation_depth: 0,
-            variations: Vec::new(),
-            current_variation: Vec::new(),
-            color: Color::transparent(),
-        });
-    }));
+    check!(
+        errors,
+        actor.try_update(|state| {
+            let mut scene = SceneViewModel::new(SceneId(7), "Bridge", Color::transparent());
+            scene.timestamp = Some(12.3);
+            state.scenes = vec![scene.clone()];
+            state.selected_scene = Some(scene);
+            state.selected_scene_model = Some(choreo_models::SceneModel {
+                scene_id: SceneId(7),
+                positions: Vec::new(),
+                name: "Bridge".to_string(),
+                text: Some("raw".to_string()),
+                fixed_positions: false,
+                timestamp: Some("12.3".to_string()),
+                variation_depth: 0,
+                variations: Vec::new(),
+                current_variation: Vec::new(),
+                color: Color::transparent(),
+            });
+        })
+    );
 
     let snapshot = actor
         .try_with_state(|state| {
@@ -189,8 +194,6 @@ fn actor_stores_scene_view_models_separately_from_selected_scene_model() {
             )
         })
         .expect("state should be readable");
-
-    let mut errors = Vec::new();
 
     check_eq!(errors, snapshot.0, Some(12.3));
     check_eq!(errors, snapshot.1, Some(12.3));

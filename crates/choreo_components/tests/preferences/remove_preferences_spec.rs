@@ -1,4 +1,4 @@
-use super::actions::PreferencesAction;
+﻿use super::actions::PreferencesAction;
 use super::create_state;
 use super::reducer::reduce;
 use super::state::PreferenceWriteIntent;
@@ -19,7 +19,8 @@ macro_rules! check_eq {
 
 macro_rules! check {
     ($errors:expr, $condition:expr) => {
-        if !$condition {
+        if $condition {
+        } else {
             $errors.push(format!("condition failed: {}", stringify!($condition)));
         }
     };

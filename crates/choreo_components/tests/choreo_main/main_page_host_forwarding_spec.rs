@@ -1,4 +1,4 @@
-use crate::choreo_main::Report;
+﻿use crate::choreo_main::Report;
 use crate::choreo_main::actions::ChoreoMainAction;
 use crate::choreo_main::state::ChoreoMainState;
 use crate::choreo_main::ui::map_audio_host_action;
@@ -9,7 +9,8 @@ use std::rc::Rc;
 
 macro_rules! check {
     ($errors:expr, $condition:expr) => {
-        if !$condition {
+        if $condition {
+        } else {
             $errors.push(format!("condition failed: {}", stringify!($condition)));
         }
     };

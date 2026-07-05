@@ -1,4 +1,4 @@
-use crate::settings::state::AudioPlayerBackend;
+﻿use crate::settings::state::AudioPlayerBackend;
 use crate::settings::state::SettingsState;
 use crate::settings::translations::settings_translations;
 use crate::settings::ui::audio_backend_label;
@@ -42,7 +42,8 @@ macro_rules! check_eq {
 
 macro_rules! check {
     ($errors:expr, $condition:expr) => {
-        if !$condition {
+        if $condition {
+        } else {
             $errors.push(format!("condition failed: {}", stringify!($condition)));
         }
     };
@@ -213,9 +214,13 @@ fn settings_card_headers_follow_requested_order() {
 
 #[test]
 fn parse_argb_hex_handles_valid_and_invalid_values() {
-    assert!(parse_argb_hex("#FF112233").is_some());
-    assert!(parse_argb_hex("#112233").is_none());
-    assert!(parse_argb_hex("#GG112233").is_none());
+    let mut errors = Vec::new();
+
+    check!(errors, parse_argb_hex("#FF112233").is_some());
+    check!(errors, parse_argb_hex("#112233").is_none());
+    check!(errors, parse_argb_hex("#GG112233").is_none());
+
+    assert_no_errors(errors);
 }
 
 #[test]
@@ -224,8 +229,12 @@ fn format_argb_hex_round_trips_with_parse_helper() {
 
     let formatted = format_argb_hex(color);
 
-    assert_eq!(formatted, "#FF112233");
-    assert_eq!(parse_argb_hex(&formatted), Some(color));
+    let mut errors = Vec::new();
+
+    check_eq!(errors, formatted, "#FF112233");
+    check_eq!(errors, parse_argb_hex(&formatted), Some(color));
+
+    assert_no_errors(errors);
 }
 
 #[test]

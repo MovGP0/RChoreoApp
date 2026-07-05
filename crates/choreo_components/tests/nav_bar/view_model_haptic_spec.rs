@@ -1,4 +1,4 @@
-use choreo_components::nav_bar::actions::NavBarAction;
+﻿use choreo_components::nav_bar::actions::NavBarAction;
 use choreo_components::nav_bar::runtime::NavBarRuntimeHandlers;
 use choreo_components::nav_bar::state::NavBarState;
 use choreo_components::nav_bar::view_model::NavBarHapticFeedback;
@@ -10,7 +10,8 @@ use std::sync::atomic::Ordering;
 
 macro_rules! check {
     ($errors:expr, $condition:expr) => {
-        if !$condition {
+        if $condition {
+        } else {
             $errors.push(format!("condition failed: {}", stringify!($condition)));
         }
     };

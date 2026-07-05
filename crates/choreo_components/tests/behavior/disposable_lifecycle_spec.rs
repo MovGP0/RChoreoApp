@@ -1,4 +1,4 @@
-#![allow(clippy::bool_assert_comparison)]
+﻿#![allow(clippy::bool_assert_comparison)]
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -24,7 +24,8 @@ macro_rules! check_eq {
 
 macro_rules! check {
     ($errors:expr, $condition:expr) => {
-        if !$condition {
+        if $condition {
+        } else {
             $errors.push(format!("condition failed: {}", stringify!($condition)));
         }
     };

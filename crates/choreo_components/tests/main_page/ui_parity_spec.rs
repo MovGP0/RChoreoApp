@@ -1,4 +1,4 @@
-use crate::main_page::Report;
+﻿use crate::main_page::Report;
 use crate::main_page::actions::ChoreoMainAction;
 use crate::main_page::reducer::reduce;
 use crate::main_page::state::ChoreoMainState;
@@ -57,7 +57,8 @@ macro_rules! check_eq {
 
 macro_rules! check {
     ($errors:expr, $condition:expr) => {
-        if !$condition {
+        if $condition {
+        } else {
             $errors.push(format!("condition failed: {}", stringify!($condition)));
         }
     };

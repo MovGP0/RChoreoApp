@@ -49,8 +49,6 @@ fn absolute_origin_spec() {
     check_eq!(errors, layout.right_panel_rect.min.y, host_rect.min.y);
     check_eq!(errors, layout.right_panel_rect.right(), host_rect.right());
 
-    assert_no_errors(errors);
-
     let context = egui::Context::default();
     let output = context.run(egui::RawInput::default(), |ctx| {
         let _ = draw_with_slots_in_rect(
@@ -66,5 +64,7 @@ fn absolute_origin_spec() {
         );
     });
 
-    assert!(!output.shapes.is_empty());
+    check_eq!(errors, output.shapes.is_empty(), false);
+
+    assert_no_errors(errors);
 }

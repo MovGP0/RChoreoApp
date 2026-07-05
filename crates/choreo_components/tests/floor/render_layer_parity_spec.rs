@@ -1,4 +1,4 @@
-use crate::floor::floor_component::actions::FloorAction;
+﻿use crate::floor::floor_component::actions::FloorAction;
 use crate::floor::floor_component::reducer::reduce;
 use crate::floor::floor_component::state::FloorLayer;
 use crate::floor::floor_component::state::FloorPosition;
@@ -29,7 +29,8 @@ macro_rules! check_eq {
 
 macro_rules! check {
     ($errors:expr, $condition:expr) => {
-        if !$condition {
+        if $condition {
+        } else {
             $errors.push(format!("condition failed: {}", stringify!($condition)));
         }
     };
@@ -143,9 +144,9 @@ fn draw_floor_builds_expected_layer_order_and_primitives() {
     check_eq!(errors, state.axis_labels.len(), 2);
     check_eq!(errors, state.legend_entries.len(), 1);
     check_eq!(errors, state.legend_entries[0].name, "Couple A");
+    check_eq!(errors, state.placement_remaining, Some(2));
 
     assert_no_errors(errors);
-    assert_eq!(state.placement_remaining, Some(2));
 }
 
 #[test]

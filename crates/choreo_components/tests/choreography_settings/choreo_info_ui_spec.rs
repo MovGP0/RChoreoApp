@@ -1,4 +1,4 @@
-use crate::choreography_settings::create_state;
+﻿use crate::choreography_settings::create_state;
 use crate::choreography_settings::ui::choreo_date_text;
 use crate::choreography_settings::ui::transparency_percentage_text;
 use choreo_components::choreo_info::state::ChoreoDate;
@@ -23,7 +23,8 @@ macro_rules! check_eq {
 
 macro_rules! check {
     ($errors:expr, $condition:expr) => {
-        if !$condition {
+        if $condition {
+        } else {
             $errors.push(format!("condition failed: {}", stringify!($condition)));
         }
     };
