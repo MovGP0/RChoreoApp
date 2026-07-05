@@ -106,7 +106,7 @@ impl MinCostMaxFlowSolver {
         let mut previous = vec![None::<(usize, usize)>; node_count];
 
         let mut total_sent_flow = 0i32;
-        let mut total_cost = 0.0f32;
+        let mut total_cost = 0.0f64;
 
         while total_sent_flow < requested_flow {
             distances.fill(f32::INFINITY);
@@ -193,14 +193,14 @@ impl MinCostMaxFlowSolver {
                     edges[reverse_index].capacity += augmenting_flow;
                 }
 
-                total_cost += augmenting_flow as f32 * cost;
+                total_cost += f64::from(augmenting_flow) * f64::from(cost);
                 node = prev_node;
             }
 
             total_sent_flow += augmenting_flow;
         }
 
-        Ok((total_sent_flow, total_cost))
+        Ok((total_sent_flow, saturating_f32(total_cost)))
     }
 
     pub fn enumerate_forward_edges(&self) -> Vec<(usize, usize, i32, f32, i32)> {
@@ -294,9 +294,9 @@ where
         solver.add_edge(target_node, sink_node, 1, 0.0f32)?;
     }
 
-    let (sent_flow, _) =
-        solver.compute_min_cost_flow(source_node, sink_node, point_count as i32)?;
-    if sent_flow != point_count as i32 {
+    let required_flow = flow_count_from_len(point_count)?;
+    let (sent_flow, _) = solver.compute_min_cost_flow(source_node, sink_node, required_flow)?;
+    if sent_flow != required_flow {
         return Err(AlgorithmError::NoPerfectAssignment(
             "No perfect assignment exists under the given constraints.",
         ));
@@ -421,8 +421,9 @@ where
         solver.add_edge(mid_node, sink_node, 1, 0.0f32)?;
     }
 
-    let (sent_flow, _) = solver.compute_min_cost_flow(source_node, sink_node, count as i32)?;
-    if sent_flow != count as i32 {
+    let required_flow = flow_count_from_len(count)?;
+    let (sent_flow, _) = solver.compute_min_cost_flow(source_node, sink_node, required_flow)?;
+    if sent_flow != required_flow {
         return Err(AlgorithmError::NoPerfectAssignment(
             "No perfect assignment exists with the provided constraints.",
         ));
@@ -453,4 +454,47 @@ where
     }
 
     Ok(assignment)
+}
+
+fn flow_count_from_len(count: usize) -> Result<i32, AlgorithmError> {
+    i32::try_from(count).map_err(|_| {
+        AlgorithmError::InvalidParameter("position count exceeds supported flow capacity.")
+    })
+}
+
+fn saturating_f32(value: f64) -> f32 {
+    if value.is_nan() {
+        return f32::NAN;
+    }
+    if value > f64::from(f32::MAX) {
+        return f32::MAX;
+    }
+    if value < f64::from(f32::MIN) {
+        return f32::MIN;
+    }
+    value as f32
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn flow_count_from_len_rejects_values_larger_than_i32() {
+        let overflowing_count = usize::try_from(i32::MAX)
+            .expect("i32::MAX should fit into usize")
+            .saturating_add(1);
+
+        assert_eq!(
+            flow_count_from_len(overflowing_count),
+            Err(AlgorithmError::InvalidParameter(
+                "position count exceeds supported flow capacity."
+            ))
+        );
+    }
+
+    #[test]
+    fn saturating_f32_clamps_values_larger_than_f32() {
+        assert_eq!(saturating_f32(f64::from(f32::MAX) * 2.0), f32::MAX);
+    }
 }

@@ -992,7 +992,7 @@ fn build_curve_points(
 fn sample_quadratic_curve(start: Point, control: Point, end: Point, steps: usize) -> Vec<Point> {
     (0..=steps)
         .map(|index| {
-            let t = index as f64 / steps.max(1) as f64;
+            let t = usize_to_f64(index) / usize_to_f64(steps.max(1));
             let u = 1.0 - t;
             Point::new(
                 u * u * start.x + 2.0 * u * t * control.x + t * t * end.x,
@@ -1011,7 +1011,7 @@ fn sample_cubic_curve(
 ) -> Vec<Point> {
     (0..=steps)
         .map(|index| {
-            let t = index as f64 / steps.max(1) as f64;
+            let t = usize_to_f64(index) / usize_to_f64(steps.max(1));
             let u = 1.0 - t;
             let uu = u * u;
             let tt = t * t;
@@ -1050,12 +1050,10 @@ fn build_dashed_segments_from_points(points: &[Point], color: [u8; 4]) -> Vec<Co
 
 fn apply_transparency(color: [u8; 4], transparency: f64) -> [u8; 4] {
     let opacity = (1.0 - transparency.clamp(0.0, 1.0)).clamp(0.0, 1.0);
-    [
-        color[0],
-        color[1],
-        color[2],
-        (f64::from(color[3]) * opacity).round() as u8,
-    ]
+    let alpha = (f64::from(color[3]) * opacity)
+        .round()
+        .clamp(0.0, f64::from(u8::MAX)) as u8;
+    [color[0], color[1], color[2], alpha]
 }
 
 fn floor_transform_scale(state: &FloorState) -> f64 {
@@ -1206,9 +1204,13 @@ fn top_side_label_reserved_height(state: &FloorState, transform_scale: f64) -> f
 fn legend_panel_height(state: &FloorState, transform_scale: f64) -> f64 {
     let row_height = legend_row_height(state, transform_scale);
     let content_height = (state.metrics.legend_content_padding_top * transform_scale)
-        + (state.legend_entries.len() as f64 * row_height)
+        + (usize_to_f64(state.legend_entries.len()) * row_height)
         + (state.metrics.legend_content_padding_bottom * transform_scale);
     (state.metrics.legend_panel_height * transform_scale).max(content_height)
+}
+
+fn usize_to_f64(value: usize) -> f64 {
+    u32::try_from(value).map_or(f64::from(u32::MAX), f64::from)
 }
 
 fn legend_row_height(state: &FloorState, transform_scale: f64) -> f64 {

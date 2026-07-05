@@ -102,7 +102,7 @@ pub fn duration_to_time_text(seconds: f64) -> String {
         return "0:00".to_string();
     }
 
-    let total_seconds = seconds.round() as i64;
+    let total_seconds = rounded_i64(seconds);
     let hours = total_seconds / 3600;
     let minutes = (total_seconds % 3600) / 60;
     let seconds = total_seconds % 60;
@@ -120,7 +120,7 @@ pub fn speed_to_percent_text(speed: f64) -> String {
         return "0%".to_string();
     }
 
-    let percent = (speed * 100.0).round() as i64;
+    let percent = rounded_i64(speed * 100.0);
     format!("{percent}%")
 }
 
@@ -131,4 +131,26 @@ pub fn duration_label(position: f64, duration: f64) -> String {
         duration_to_time_text(position),
         duration_to_time_text(duration),
     )
+}
+
+fn rounded_i64(value: f64) -> i64 {
+    const I64_MIN_AS_F64: f64 = -9_223_372_036_854_775_808.0;
+    const I64_MAX_AS_F64: f64 = 9_223_372_036_854_775_807.0;
+
+    value.round().clamp(I64_MIN_AS_F64, I64_MAX_AS_F64) as i64
+}
+
+#[cfg(test)]
+mod numeric_conversion_tests {
+    use super::*;
+
+    #[test]
+    fn duration_to_time_text_clamps_large_values() {
+        assert_eq!(duration_to_time_text(f64::MAX), "2562047788015215:30:07");
+    }
+
+    #[test]
+    fn speed_to_percent_text_clamps_large_values() {
+        assert_eq!(speed_to_percent_text(f64::MAX), "9223372036854775807%");
+    }
 }

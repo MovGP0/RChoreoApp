@@ -14,4 +14,6 @@ pub enum ChoreoJsonError {
     MissingField(&'static str),
     #[error("invalid reference id {0}")]
     InvalidReference(String),
+    #[error("numeric value overflowed while exporting {0}")]
+    NumericOverflow(&'static str),
 }

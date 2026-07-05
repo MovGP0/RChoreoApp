@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use std::rc::Rc;
 
 use choreo_master_mobile_json::{
-    Choreography, Dancer, DancerId, Floor, Position, Role, Scene, Settings,
+    Choreography, Dancer, DancerId, Floor, Position, Role, Scene, SceneId, Settings,
 };
 use time::Date;
 use time::format_description::{self, FormatItem};
@@ -111,30 +111,31 @@ impl ChoreographyModelMapper {
 
 fn normalize_scene_ids(scenes: &mut [SceneModel]) {
     let mut used_ids = HashSet::new();
-    let mut next_id = scenes
+    let max_scene_id = scenes
         .iter()
-        .map(|scene| i64::from(scene.scene_id.0))
+        .map(|scene| scene.scene_id.value())
+        .filter(|id| *id > 0)
         .max()
-        .unwrap_or(0)
-        .max(0)
-        + 1;
+        .unwrap_or_default();
+    let mut next_id = SceneId(max_scene_id).next();
 
     for scene in scenes {
         normalize_scene_id(scene, &mut used_ids, &mut next_id);
     }
 }
 
-fn normalize_scene_id(scene: &mut SceneModel, used_ids: &mut HashSet<i32>, next_id: &mut i64) {
-    let current = scene.scene_id.0;
-    let must_replace = current <= 0 || used_ids.contains(&current);
+fn normalize_scene_id(
+    scene: &mut SceneModel,
+    used_ids: &mut HashSet<SceneId>,
+    next_id: &mut SceneId,
+) {
+    let current = scene.scene_id;
+    let must_replace = current.value() <= 0 || used_ids.contains(&current);
     if must_replace {
-        while *next_id > i64::from(i32::MAX) || used_ids.contains(&(*next_id as i32)) {
-            *next_id += 1;
-        }
-        let replacement = *next_id as i32;
-        scene.scene_id = choreo_master_mobile_json::SceneId(replacement);
+        let replacement = next_unused_scene_id(used_ids, next_id)
+            .expect("scene id space should not be exhausted");
+        scene.scene_id = replacement;
         used_ids.insert(replacement);
-        *next_id += 1;
     } else {
         used_ids.insert(current);
     }
@@ -146,6 +147,22 @@ fn normalize_scene_id(scene: &mut SceneModel, used_ids: &mut HashSet<i32>, next_
     }
     for nested_scene in &mut scene.current_variation {
         normalize_scene_id(nested_scene, used_ids, next_id);
+    }
+}
+
+fn next_unused_scene_id(used_ids: &HashSet<SceneId>, next_id: &mut SceneId) -> Option<SceneId> {
+    let mut candidate = *next_id;
+    loop {
+        if !used_ids.contains(&candidate) {
+            *next_id = candidate.next();
+            return Some(candidate);
+        }
+
+        if candidate.value() == i32::MAX {
+            return None;
+        }
+
+        candidate = candidate.next();
     }
 }
 

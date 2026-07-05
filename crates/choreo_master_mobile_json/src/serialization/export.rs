@@ -87,7 +87,7 @@ fn export_roles(roles: &[Role]) -> Result<Value, ChoreoJsonError> {
     let mut list = Vec::with_capacity(roles.len());
 
     for (index, role) in roles.iter().enumerate() {
-        let id = (index + 1) as i32;
+        let id = generated_json_id(index, "role id")?;
         let mut map = Map::new();
         map.insert("$id".to_string(), Value::String(id.to_string()));
         map.insert("ZIndex".to_string(), Value::Number(role.z_index.into()));
@@ -111,9 +111,9 @@ fn export_dancers(
         let id = if dancer.dancer_id.0 > 0 {
             dancer.dancer_id.0
         } else {
-            (index + 1) as i32
+            generated_json_id(index, "dancer id")?
         };
-        let role_id = role_id_for_dancer(roles, dancer).unwrap_or_else(|| "1".to_string());
+        let role_id = role_id_for_dancer(roles, dancer)?.unwrap_or_else(|| "1".to_string());
 
         let mut map = Map::new();
         map.insert("$id".to_string(), Value::String(id.to_string()));
@@ -134,11 +134,14 @@ fn export_dancers(
     Ok((Value::Array(list), ids))
 }
 
-fn role_id_for_dancer(roles: &[Role], dancer: &Dancer) -> Option<String> {
-    roles
-        .iter()
-        .position(|role| role == &dancer.role)
-        .map(|index| (index + 1).to_string())
+fn role_id_for_dancer(roles: &[Role], dancer: &Dancer) -> Result<Option<String>, ChoreoJsonError> {
+    let Some(index) = roles.iter().position(|role| role == &dancer.role) else {
+        return Ok(None);
+    };
+
+    Ok(Some(
+        generated_json_id(index, "role reference id")?.to_string(),
+    ))
 }
 
 fn export_scenes(
@@ -150,7 +153,7 @@ fn export_scenes(
         let id = if scene.scene_id.0 > 0 {
             scene.scene_id.0
         } else {
-            (index + 1) as i32
+            generated_json_id(index, "scene id")?
         };
         list.push(export_scene(scene, id, dancer_ids)?);
     }
@@ -242,9 +245,36 @@ fn export_scene_list(
         let id = if scene.scene_id.0 > 0 {
             scene.scene_id.0
         } else {
-            (index + 1) as i32
+            generated_json_id(index, "nested scene id")?
         };
         list.push(export_scene(scene, id, dancer_ids)?);
     }
     Ok(Value::Array(list))
+}
+
+fn generated_json_id(index: usize, context: &'static str) -> Result<i32, ChoreoJsonError> {
+    let one_based = index
+        .checked_add(1)
+        .ok_or(ChoreoJsonError::NumericOverflow(context))?;
+    i32::try_from(one_based).map_err(|_| ChoreoJsonError::NumericOverflow(context))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn generated_json_id_starts_at_one_for_zero_based_index() {
+        assert_eq!(generated_json_id(0, "test id").ok(), Some(1));
+    }
+
+    #[test]
+    fn generated_json_id_rejects_values_larger_than_i32() {
+        let overflowing_index = usize::try_from(i32::MAX).expect("i32::MAX should fit into usize");
+
+        assert!(matches!(
+            generated_json_id(overflowing_index, "test id"),
+            Err(ChoreoJsonError::NumericOverflow("test id"))
+        ));
+    }
 }

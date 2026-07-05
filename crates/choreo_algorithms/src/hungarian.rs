@@ -266,7 +266,7 @@ fn find_minimal_max_distance(distances: &[Vec<f32>], sorted_distances: &[f32]) -
 
 fn try_find_perfect_matching(distances: &[Vec<f32>], threshold: f32) -> bool {
     let n = distances.len();
-    let mut match_to_left = vec![-1i32; n];
+    let mut match_to_left = vec![None; n];
 
     for left_node in 0..n {
         let mut visited = vec![false; n];
@@ -288,7 +288,7 @@ fn augment(
     left_node: usize,
     distances: &[Vec<f32>],
     threshold: f32,
-    match_to_left: &mut [i32],
+    match_to_left: &mut [Option<usize>],
     visited: &mut [bool],
 ) -> bool {
     let n = distances.len();
@@ -304,16 +304,16 @@ fn augment(
 
         visited[right_node] = true;
 
-        if match_to_left[right_node] == -1
+        if match_to_left[right_node].is_none()
             || augment(
-                match_to_left[right_node] as usize,
+                match_to_left[right_node].expect("matched left node should exist"),
                 distances,
                 threshold,
                 match_to_left,
                 visited,
             )
         {
-            match_to_left[right_node] = left_node as i32;
+            match_to_left[right_node] = Some(left_node);
             return true;
         }
     }
