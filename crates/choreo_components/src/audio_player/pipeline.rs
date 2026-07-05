@@ -256,9 +256,13 @@ impl AudioPlayerPositionPublisher {
                         position_seconds,
                         trace_context: state.last_trace_context.clone(),
                     };
-                    for sender in &self.senders {
+                    let Some((last_sender, leading_senders)) = self.senders.split_last() else {
+                        continue;
+                    };
+                    for sender in leading_senders {
                         let _ = sender.send(event.clone());
                     }
+                    let _ = last_sender.send(event);
                 }
             }
         }

@@ -821,7 +821,7 @@ fn build_side_axis_labels(state: &FloorState) -> Vec<AxisLabel> {
     x_values.dedup_by(|left, right| (*left - *right).abs() < 0.001);
     y_values.dedup_by(|left, right| (*left - *right).abs() < 0.001);
 
-    let mut labels = Vec::new();
+    let mut labels = Vec::with_capacity((x_values.len() + y_values.len()).saturating_mul(2));
     let transform_scale = floor_layout_transform_scale(state);
     let top_label_vertical_gap = state.metrics.top_label_vertical_gap * transform_scale;
     let bottom_label_vertical_gap = state.metrics.bottom_label_vertical_gap * transform_scale;
@@ -917,7 +917,7 @@ fn build_scene_path_segments(
     use_darker_color: bool,
     state: &FloorState,
 ) -> Vec<ColoredLineSegment> {
-    let mut segments = Vec::new();
+    let mut segments = Vec::with_capacity(to_positions.len().saturating_mul(32));
     for to_position in to_positions {
         let Some(dancer_key) = to_position.dancer_key.as_deref() else {
             continue;
@@ -929,26 +929,18 @@ fn build_scene_path_segments(
             continue;
         };
 
-        let curve_points = build_curve_points(from_position, to_position, 32);
         let color = visible_fill_color(
             to_position.fill_color,
             apply_transparency(to_position.fill_color, state.transparency),
         );
-        let mapped_points: Vec<Point> = curve_points
-            .into_iter()
-            .map(|point| map_floor_coordinate_to_canvas(state, point.x, point.y))
-            .collect();
-        if use_darker_color {
-            segments.extend(build_dashed_segments_from_points(&mapped_points, color));
-        } else {
-            for window in mapped_points.windows(2) {
-                segments.push(ColoredLineSegment {
-                    from: window[0],
-                    to: window[1],
-                    color,
-                });
-            }
-        }
+        append_scene_curve_segments(
+            from_position,
+            to_position,
+            color,
+            use_darker_color,
+            state,
+            &mut segments,
+        );
     }
     segments
 }
@@ -963,89 +955,158 @@ fn plain_line_segments(segments: &[ColoredLineSegment]) -> Vec<LineSegment> {
         .collect()
 }
 
-fn build_curve_points(
+fn append_scene_curve_segments(
+    from_position: &SceneRenderPosition,
+    to_position: &SceneRenderPosition,
+    color: [u8; 4],
+    dashed: bool,
+    state: &FloorState,
+    segments: &mut Vec<ColoredLineSegment>,
+) {
+    const CURVE_STEPS: usize = 32;
+
+    let mut push_segment = |from: Point, to: Point| {
+        append_colored_curve_segment(from, to, color, dashed, state, segments);
+    };
+    sample_curve_segments(from_position, to_position, CURVE_STEPS, &mut push_segment);
+}
+
+fn append_colored_curve_segment(
+    from: Point,
+    to: Point,
+    color: [u8; 4],
+    dashed: bool,
+    state: &FloorState,
+    segments: &mut Vec<ColoredLineSegment>,
+) {
+    let segment = LineSegment {
+        from: map_floor_coordinate_to_canvas(state, from.x, from.y),
+        to: map_floor_coordinate_to_canvas(state, to.x, to.y),
+    };
+
+    if dashed {
+        append_dashed_colored_segment(segment, color, 12.0, segments);
+    } else {
+        segments.push(ColoredLineSegment {
+            from: segment.from,
+            to: segment.to,
+            color,
+        });
+    }
+}
+
+fn sample_curve_segments(
     from_position: &SceneRenderPosition,
     to_position: &SceneRenderPosition,
     steps: usize,
-) -> Vec<Point> {
+    append_segment: &mut impl FnMut(Point, Point),
+) {
     let start = Point::new(from_position.x, from_position.y);
     let end = Point::new(to_position.x, to_position.y);
     let Some(control1_x) = from_position.curve1_x else {
-        return vec![start, end];
+        append_segment(start, end);
+        return;
     };
     let Some(control1_y) = from_position.curve1_y else {
-        return vec![start, end];
+        append_segment(start, end);
+        return;
     };
     let control1 = Point::new(control1_x, control1_y);
     if let (Some(control2_x), Some(control2_y)) = (from_position.curve2_x, from_position.curve2_y) {
-        return sample_cubic_curve(
+        sample_cubic_curve_segments(
             start,
             control1,
             Point::new(control2_x, control2_y),
             end,
             steps,
+            append_segment,
         );
+        return;
     }
-    sample_quadratic_curve(start, control1, end, steps)
+    sample_quadratic_curve_segments(start, control1, end, steps, append_segment);
 }
 
-fn sample_quadratic_curve(start: Point, control: Point, end: Point, steps: usize) -> Vec<Point> {
-    (0..=steps)
-        .map(|index| {
-            let t = usize_to_f64(index) / usize_to_f64(steps.max(1));
-            let u = 1.0 - t;
-            Point::new(
-                u * u * start.x + 2.0 * u * t * control.x + t * t * end.x,
-                u * u * start.y + 2.0 * u * t * control.y + t * t * end.y,
-            )
-        })
-        .collect()
+fn sample_quadratic_curve_segments(
+    start: Point,
+    control: Point,
+    end: Point,
+    steps: usize,
+    append_segment: &mut impl FnMut(Point, Point),
+) {
+    let mut previous = start;
+    for index in 1..=steps {
+        let t = usize_to_f64(index) / usize_to_f64(steps.max(1));
+        let u = 1.0 - t;
+        let next = Point::new(
+            u * u * start.x + 2.0 * u * t * control.x + t * t * end.x,
+            u * u * start.y + 2.0 * u * t * control.y + t * t * end.y,
+        );
+        append_segment(previous, next);
+        previous = next;
+    }
 }
 
-fn sample_cubic_curve(
+fn sample_cubic_curve_segments(
     start: Point,
     control1: Point,
     control2: Point,
     end: Point,
     steps: usize,
-) -> Vec<Point> {
-    (0..=steps)
-        .map(|index| {
-            let t = usize_to_f64(index) / usize_to_f64(steps.max(1));
-            let u = 1.0 - t;
-            let uu = u * u;
-            let tt = t * t;
-            Point::new(
-                uu * u * start.x
-                    + 3.0 * uu * t * control1.x
-                    + 3.0 * u * tt * control2.x
-                    + tt * t * end.x,
-                uu * u * start.y
-                    + 3.0 * uu * t * control1.y
-                    + 3.0 * u * tt * control2.y
-                    + tt * t * end.y,
-            )
-        })
-        .collect()
+    append_segment: &mut impl FnMut(Point, Point),
+) {
+    let mut previous = start;
+    for index in 1..=steps {
+        let t = usize_to_f64(index) / usize_to_f64(steps.max(1));
+        let u = 1.0 - t;
+        let uu = u * u;
+        let tt = t * t;
+        let next = Point::new(
+            uu * u * start.x
+                + 3.0 * uu * t * control1.x
+                + 3.0 * u * tt * control2.x
+                + tt * t * end.x,
+            uu * u * start.y
+                + 3.0 * uu * t * control1.y
+                + 3.0 * u * tt * control2.y
+                + tt * t * end.y,
+        );
+        append_segment(previous, next);
+        previous = next;
+    }
 }
 
-fn build_dashed_segments_from_points(points: &[Point], color: [u8; 4]) -> Vec<ColoredLineSegment> {
-    let mut segments = Vec::new();
-    for window in points.windows(2) {
-        let partial = build_dashed_segments(
-            &[LineSegment {
-                from: window[0],
-                to: window[1],
-            }],
-            12.0,
-        );
-        segments.extend(partial.into_iter().map(|segment| ColoredLineSegment {
-            from: segment.from,
-            to: segment.to,
-            color,
-        }));
+fn append_dashed_colored_segment(
+    segment: LineSegment,
+    color: [u8; 4],
+    dash_length: f64,
+    segments: &mut Vec<ColoredLineSegment>,
+) {
+    let dx = segment.to.x - segment.from.x;
+    let dy = segment.to.y - segment.from.y;
+    let length = (dx * dx + dy * dy).sqrt();
+    if length <= 0.001 {
+        return;
     }
-    segments
+
+    let ux = dx / length;
+    let uy = dy / length;
+    let mut progress = 0.0;
+    let step = dash_length.max(1.0);
+    while progress < length {
+        let dash_end = (progress + step).min(length);
+        segments.push(ColoredLineSegment {
+            from: Point::new(
+                segment.from.x + ux * progress,
+                segment.from.y + uy * progress,
+            ),
+            to: Point::new(
+                segment.from.x + ux * dash_end,
+                segment.from.y + uy * dash_end,
+            ),
+            color,
+        });
+        progress += step * 2.0;
+    }
 }
 
 fn apply_transparency(color: [u8; 4], transparency: f64) -> [u8; 4] {
