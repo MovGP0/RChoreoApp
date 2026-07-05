@@ -14,7 +14,44 @@ members = [
 default-members = [
     "apps/desktop",
 ]
-resolver = "2"
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.96"
+publish = false
+
+[workspace.dependencies]
+awedio = "0.8.0"
+choreo_components = { path = "crates/choreo_components" }
+choreo_i18n = { path = "crates/choreo_i18n" }
+choreo_master_mobile_json = { path = "crates/choreo_master_mobile_json" }
+choreo_models = { path = "crates/choreo_models" }
+choreo_state_machine = { path = "crates/choreo_state_machine" }
+crossbeam-channel = "0.5.15"
+egui = "0.33.3"
+egui_extras = "0.33.3"
+egui-material3 = "0.0.9"
+env_logger = "0.11"
+log = "0.4.29"
+lyon_extra = "1.1.0"
+lyon_path = "1.0.19"
+lyon_tessellation = "1.0.20"
+material-color-utilities = "1.0.0-dev.18"
+material3 = { path = "crates/material3" }
+nject = "0.5.1"
+opentelemetry = "0.32"
+rspec = "1.0.0"
+serde = "1.0"
+serde_json = "1.0"
+serial_test = "3.5.0"
+tempfile = "3.27.0"
+thiserror = "2.0.18"
+time = "0.3"
+tokio = "1"
+wasm-bindgen = "0.2"
+web-sys = "0.3"
 
 [workspace.lints.rust]
 warnings = "deny"

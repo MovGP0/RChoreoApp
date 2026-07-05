@@ -15,10 +15,13 @@ use rodio::DeviceSinkBuilder;
 use rodio::MixerDeviceSink;
 use rodio::Player;
 use rodio::Source;
+use symphonia::core::codecs::CodecParameters;
 use symphonia::core::formats::FormatOptions;
+use symphonia::core::formats::TrackType;
+use symphonia::core::formats::probe::Hint;
 use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::MetadataOptions;
-use symphonia::core::probe::Hint;
+use symphonia::core::units::Timestamp;
 use symphonia::default::get_probe;
 
 use super::super::types::AudioPlayer;
@@ -524,24 +527,34 @@ fn read_duration_seconds_with_symphonia(file_path: &str) -> f64 {
         hint.with_extension(extension);
     }
 
-    let Ok(probed) = get_probe().format(
+    let Ok(probed) = get_probe().probe(
         &hint,
         mss,
-        &FormatOptions::default(),
-        &MetadataOptions::default(),
+        FormatOptions::default(),
+        MetadataOptions::default(),
     ) else {
         return 0.0;
     };
-    let track = match probed.format.default_track() {
+    let track = match probed.default_track(TrackType::Audio) {
         Some(track) => track,
         None => return 0.0,
     };
 
-    let sample_rate = match track.codec_params.sample_rate {
+    if let (Some(time_base), Some(duration)) = (track.time_base, track.duration)
+        && let Some(time) = time_base.calc_time(Timestamp::from(duration.get() as i64))
+    {
+        return time.as_secs_f64();
+    }
+
+    let sample_rate = match &track.codec_params {
+        Some(CodecParameters::Audio(params)) => params.sample_rate,
+        _ => return 0.0,
+    };
+    let sample_rate = match sample_rate {
         Some(sample_rate) if sample_rate > 0 => sample_rate,
         _ => return 0.0,
     };
-    let n_frames = match track.codec_params.n_frames {
+    let n_frames = match track.num_frames {
         Some(n_frames) if n_frames > 0 => n_frames,
         _ => return 0.0,
     };

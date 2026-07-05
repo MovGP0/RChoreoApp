@@ -179,7 +179,7 @@ fn format_date(source: Option<&Date>) -> Option<String> {
 }
 
 fn date_format() -> Vec<FormatItem<'static>> {
-    format_description::parse("[year]-[month]-[day]").expect("valid date format")
+    format_description::parse_borrowed::<2>("[year]-[month]-[day]").expect("valid date format")
 }
 
 pub(crate) fn role_ptr(role: &Rc<RoleModel>) -> usize {

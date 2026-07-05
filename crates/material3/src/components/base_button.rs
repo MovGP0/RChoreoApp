@@ -123,7 +123,7 @@ impl<'a> BaseButton<'a> {
     }
 
     fn desired_size(&self, ui: &Ui) -> Vec2 {
-        let font_height = ui.fonts(|fonts| {
+        let font_height = ui.fonts_mut(|fonts| {
             fonts.row_height(&egui::FontId::proportional(
                 MATERIAL_TYPOGRAPHY.label_large.font_size_px,
             ))
@@ -268,7 +268,7 @@ impl<'a> BaseButton<'a> {
         if self.text.is_empty() {
             return 0.0;
         }
-        ui.fonts(|fonts| {
+        ui.fonts_mut(|fonts| {
             fonts
                 .layout_no_wrap(
                     self.text.clone().into_owned(),

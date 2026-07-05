@@ -1,8 +1,9 @@
 [package]
 name = "choreo_components"
-version = "0.1.0"
-edition = "2024"
-publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
 
 [lints]
 workspace = true
@@ -14,35 +15,35 @@ otel = [
 ]
 
 [dependencies]
-egui = "0.32.3"
-egui_extras = { version = "0.32.3", features = ["svg"] }
-egui-material3 = "0.0.7"
-choreo_models = { path = "../choreo_models" }
-choreo_master_mobile_json = { path = "../choreo_master_mobile_json" }
-choreo_i18n = { path = "../choreo_i18n" }
-choreo_state_machine = { path = "../choreo_state_machine" }
-material3 = { path = "../material3" }
-log = "0.4.29"
-lyon_extra = "1.0.3"
-lyon_path = "1.0.16"
-lyon_tessellation = "1.0.16"
-material-color-utilities = "1.0.0-dev.18"
-nject = "0.4.5"
+egui.workspace = true
+egui_extras = { workspace = true, features = ["svg"] }
+egui-material3.workspace = true
+choreo_models.workspace = true
+choreo_master_mobile_json.workspace = true
+choreo_i18n.workspace = true
+choreo_state_machine.workspace = true
+material3.workspace = true
+log.workspace = true
+lyon_extra.workspace = true
+lyon_path.workspace = true
+lyon_tessellation.workspace = true
+material-color-utilities.workspace = true
+nject.workspace = true
 dirs = "6.0.0"
-serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
-time = { version = "0.3", features = ["formatting", "parsing"] }
-opentelemetry = { version = "0.31", optional = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+time = { workspace = true, features = ["formatting", "parsing"] }
+opentelemetry = { workspace = true, optional = true }
 dark-light = "2.0.0"
-crossbeam-channel = "0.5.15"
-rodio = "0.22.1"
-symphonia = { version = "0.5.5", default-features = false, features = ["mp3", "wav"] }
+crossbeam-channel.workspace = true
+rodio = "0.22.2"
+symphonia = { version = "0.6.0", default-features = false, features = ["mp3", "wav"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-awedio = "0.6.0"
+awedio.workspace = true
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-web-sys = { version = "0.3", features = ["Window", "Storage"] }
+web-sys = { workspace = true, features = ["Window", "Storage"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.22.1"
@@ -52,6 +53,6 @@ ndk-context = "0.1"
 objc = "0.2"
 
 [dev-dependencies]
-rspec = "1.0.0"
-serial_test = "3.4.0"
-tempfile = "3.22.0"
+rspec.workspace = true
+serial_test.workspace = true
+tempfile.workspace = true

@@ -1,7 +1,9 @@
 [package]
 name = "rchoreo_android"
-version = "0.1.0"
-edition = "2024"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
 
 [lints]
 workspace = true
@@ -32,10 +34,10 @@ launch_mode = "singleTask"
 crate-type = ["cdylib"]
 
 [dependencies]
-egui = "0.32.3"
-egui-material3 = "0.0.7"
-choreo_components = { path = "../../crates/choreo_components" }
+egui.workspace = true
+egui-material3.workspace = true
+choreo_components.workspace = true
 
 [target.'cfg(target_os = "android")'.dependencies]
-eframe = { version = "0.32.3", default-features = false, features = ["android-native-activity", "default_fonts", "glow"] }
-winit = { version = "0.30.12", default-features = false, features = ["android-native-activity", "rwh_06"] }
+eframe = { version = "0.33.3", default-features = false, features = ["android-native-activity", "default_fonts", "glow"] }
+winit = { version = "0.30.13", default-features = false, features = ["android-native-activity", "rwh_06"] }

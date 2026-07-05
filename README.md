@@ -1,5 +1,9 @@
 # ChoreoApp (Rust+egui Version)
 
+## Toolchain
+
+This workspace uses Rust 2024 edition crates and declares `rust-version = "1.96"` as its MSRV in the root `Cargo.toml`. Use Rust 1.96 or newer for local builds.
+
 ## Crates
 
 - `crates/shared`: shared Rust logic

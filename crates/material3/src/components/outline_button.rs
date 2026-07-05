@@ -86,7 +86,7 @@ impl Default for OutlineButton<'_> {
 }
 
 fn desired_size(ui: &Ui, button: &BaseButton<'_>) -> Vec2 {
-    let font_height = ui.fonts(|fonts| {
+    let font_height = ui.fonts_mut(|fonts| {
         fonts.row_height(&egui::FontId::proportional(
             MATERIAL_TYPOGRAPHY.label_large.font_size_px,
         ))
@@ -109,7 +109,7 @@ fn desired_size(ui: &Ui, button: &BaseButton<'_>) -> Vec2 {
     let text_width = if button.text.is_empty() {
         0.0
     } else {
-        ui.fonts(|fonts| {
+        ui.fonts_mut(|fonts| {
             fonts
                 .layout_no_wrap(
                     button.text.clone().into_owned(),

@@ -50,7 +50,7 @@ pub fn mode_dropdown(
     if is_open {
         egui::Popup::open_id(ui.ctx(), popup_id);
         let menu_height = dropdown_menu_height(labels.len(), item_height);
-        let popup_pos = dropdown_menu_position(rect, menu_height, ui.ctx().screen_rect());
+        let popup_pos = dropdown_menu_position(rect, menu_height, ui.ctx().content_rect());
         let popup_response = egui::Area::new(popup_id)
             .order(dropdown_menu_layer_order())
             .fixed_pos(popup_pos)

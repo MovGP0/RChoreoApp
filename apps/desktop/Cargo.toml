@@ -1,7 +1,9 @@
 [package]
 name = "rchoreo_desktop"
-version = "0.1.0"
-edition = "2024"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
 
 [lints]
 workspace = true
@@ -17,17 +19,17 @@ debug-otel = [
 ]
 
 [dependencies]
-eframe = "0.32.3"
-egui = "0.32.3"
-egui-material3 = "0.0.7"
-choreo_components = { path = "../../crates/choreo_components" }
-env_logger = "0.11"
-log = "0.4"
-opentelemetry = { version = "0.31", optional = true }
-opentelemetry-otlp = { version = "0.31", optional = true, features = ["trace", "http-proto", "grpc-tonic", "reqwest-blocking-client"] }
-opentelemetry_sdk = { version = "0.31", optional = true, features = ["trace"] }
+eframe = "0.33.3"
+egui.workspace = true
+egui-material3.workspace = true
+choreo_components.workspace = true
+env_logger.workspace = true
+log.workspace = true
+opentelemetry = { workspace = true, optional = true }
+opentelemetry-otlp = { version = "0.32", optional = true, features = ["trace", "http-proto", "grpc-tonic", "reqwest-blocking-client"] }
+opentelemetry_sdk = { version = "0.32.1", optional = true, features = ["trace"] }
 rfd = "0.17.2"
-resvg = "0.45.1"
-tiny-skia = "0.11.4"
-tokio = { version = "1", optional = true, features = ["rt-multi-thread"] }
-usvg = "0.45.1"
+resvg = "0.47.0"
+tiny-skia = "0.12.0"
+tokio = { workspace = true, optional = true, features = ["rt-multi-thread"] }
+usvg = "0.47.0"
