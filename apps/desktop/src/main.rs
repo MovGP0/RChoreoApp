@@ -4,8 +4,8 @@ compile_error!(
 );
 
 use choreo_components::AppShellStore;
-use choreo_components::choreo_main::MainPageActionHandlers;
-use choreo_components::choreo_main::MainPageDependencies;
+use choreo_components::choreo_main::ChoreoMainActionHandlers;
+use choreo_components::choreo_main::ChoreoMainRuntimeDependencies;
 use choreo_components::choreo_main::actions::OpenChoreoRequested;
 use choreo_components::material;
 use choreo_components::shell;
@@ -90,13 +90,13 @@ fn create_desktop_shell_host() -> AppShellStore {
     shell::create_shell_host_with_dependencies(desktop_main_page_dependencies())
 }
 
-fn desktop_main_page_dependencies() -> MainPageDependencies {
+fn desktop_main_page_dependencies() -> ChoreoMainRuntimeDependencies {
     let mut dependencies = shell::default_main_page_dependencies();
-    dependencies.action_handlers = MainPageActionHandlers {
+    dependencies.action_handlers = ChoreoMainActionHandlers {
         pick_choreo_file: Some(Rc::new(pick_choreo_file)),
         pick_audio_path: Some(Rc::new(pick_audio_path)),
         pick_image_path: Some(Rc::new(pick_image_path)),
-        ..MainPageActionHandlers::default()
+        ..ChoreoMainActionHandlers::default()
     };
     dependencies
 }

@@ -1,4 +1,4 @@
-﻿#![allow(unreachable_pub)]
+#![allow(unreachable_pub)]
 
 use std::cell::RefCell;
 use std::fs;
@@ -12,10 +12,10 @@ use std::time::UNIX_EPOCH;
 
 use choreo_components::audio_player::OpenAudioFileCommand;
 use choreo_components::audio_player::actions::AudioPlayerAction;
+use choreo_components::choreo_main::ChoreoMainActionHandlers;
 use choreo_components::choreo_main::ChoreoMainBehaviorDependencies;
-use choreo_components::choreo_main::MainPageActionHandlers;
-use choreo_components::choreo_main::MainPageBinding;
-use choreo_components::choreo_main::MainPageDependencies;
+use choreo_components::choreo_main::ChoreoMainRuntime;
+use choreo_components::choreo_main::ChoreoMainRuntimeDependencies;
 use choreo_components::choreo_main::OpenAudioRequested;
 use choreo_components::choreo_main::OpenImageRequested;
 use choreo_components::choreo_main::ShowDialogCommand;
@@ -63,25 +63,25 @@ fn assert_no_errors(errors: Vec<String>) {
 }
 
 #[test]
-fn binding_forwards_open_audio_request_with_typed_trace_context() {
+fn runtime_forwards_open_audio_request_with_typed_trace_context() {
     let routed_requests: Rc<RefCell<Vec<OpenAudioRequested>>> = Rc::new(RefCell::new(Vec::new()));
     let routed_requests_for_handler = Rc::clone(&routed_requests);
 
-    let binding = MainPageBinding::new(MainPageDependencies {
-        action_handlers: MainPageActionHandlers {
+    let runtime = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies {
+        action_handlers: ChoreoMainActionHandlers {
             request_open_audio: Some(Rc::new(move |request| {
                 routed_requests_for_handler.borrow_mut().push(request);
             })),
-            ..MainPageActionHandlers::default()
+            ..ChoreoMainActionHandlers::default()
         },
-        ..MainPageDependencies::default()
+        ..ChoreoMainRuntimeDependencies::default()
     });
 
     let trace_context = TraceContext {
         trace_id_hex: Some("abc123".to_string()),
         span_id_hex: Some("def456".to_string()),
     };
-    binding.request_open_audio(OpenAudioRequested {
+    runtime.request_open_audio(OpenAudioRequested {
         file_path: "C:/track.mp3".to_string(),
         trace_context: Some(trace_context.clone()),
     });
@@ -102,20 +102,20 @@ fn binding_forwards_open_audio_request_with_typed_trace_context() {
 }
 
 #[test]
-fn binding_routes_open_image_request_to_host_handler() {
+fn runtime_routes_open_image_request_to_host_handler() {
     let routed_images: Rc<RefCell<Vec<String>>> = Rc::new(RefCell::new(Vec::new()));
     let routed_images_for_handler = Rc::clone(&routed_images);
-    let binding = MainPageBinding::new(MainPageDependencies {
-        action_handlers: MainPageActionHandlers {
+    let runtime = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies {
+        action_handlers: ChoreoMainActionHandlers {
             request_open_image: Some(Rc::new(move |path| {
                 routed_images_for_handler.borrow_mut().push(path);
             })),
-            ..MainPageActionHandlers::default()
+            ..ChoreoMainActionHandlers::default()
         },
-        ..MainPageDependencies::default()
+        ..ChoreoMainRuntimeDependencies::default()
     });
 
-    binding.request_open_image(OpenImageRequested {
+    runtime.request_open_image(OpenImageRequested {
         file_path: "C:/floor.svg".to_string(),
     });
 
@@ -124,15 +124,15 @@ fn binding_routes_open_image_request_to_host_handler() {
 }
 
 #[test]
-fn binding_updates_dialog_and_interaction_mode_state() {
-    let binding = MainPageBinding::new(MainPageDependencies::default());
+fn runtime_updates_dialog_and_interaction_mode_state() {
+    let runtime = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies::default());
 
-    binding.show_dialog(ShowDialogCommand {
+    runtime.show_dialog(ShowDialogCommand {
         content: Some("Confirm".to_string()),
     });
-    binding.dispatch(ChoreoMainAction::SelectMode { index: 5 });
+    runtime.dispatch(ChoreoMainAction::SelectMode { index: 5 });
 
-    let state = binding.state();
+    let state = runtime.state();
     let state = state.borrow();
     let mut errors = Vec::new();
 
@@ -144,7 +144,7 @@ fn binding_updates_dialog_and_interaction_mode_state() {
 }
 
 #[test]
-fn binding_uses_pick_choreo_handler_to_load_selected_file() {
+fn runtime_uses_pick_choreo_handler_to_load_selected_file() {
     let mut choreography = ChoreographyModel {
         name: "Loaded choreo".to_string(),
         ..ChoreographyModel::default()
@@ -165,8 +165,8 @@ fn binding_uses_pick_choreo_handler_to_load_selected_file() {
     let contents = export(&mapper.map_to_json(&choreography))
         .expect("test choreography should serialize to json");
 
-    let binding = MainPageBinding::new(MainPageDependencies {
-        action_handlers: MainPageActionHandlers {
+    let runtime = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies {
+        action_handlers: ChoreoMainActionHandlers {
             pick_choreo_file: Some(Rc::new(move || {
                 Some(OpenChoreoRequested {
                     file_path: Some("C:/demo.choreo".to_string()),
@@ -174,18 +174,18 @@ fn binding_uses_pick_choreo_handler_to_load_selected_file() {
                     contents: contents.clone(),
                 })
             })),
-            ..MainPageActionHandlers::default()
+            ..ChoreoMainActionHandlers::default()
         },
-        ..MainPageDependencies::default()
+        ..ChoreoMainRuntimeDependencies::default()
     });
 
-    binding.dispatch(ChoreoMainAction::RequestOpenChoreo(OpenChoreoRequested {
+    runtime.dispatch(ChoreoMainAction::RequestOpenChoreo(OpenChoreoRequested {
         file_path: None,
         file_name: None,
         contents: String::new(),
     }));
 
-    let state = binding.state();
+    let state = runtime.state();
     let state = state.borrow();
     let mut errors = Vec::new();
 
@@ -203,7 +203,7 @@ fn binding_uses_pick_choreo_handler_to_load_selected_file() {
 }
 
 #[test]
-fn binding_saves_current_choreography_back_to_last_opened_file() {
+fn runtime_saves_current_choreography_back_to_last_opened_file() {
     let temp_file = unique_temp_file("choreo");
     let mut choreography = ChoreographyModel {
         name: "Before save".to_string(),
@@ -236,8 +236,8 @@ fn binding_saves_current_choreography_back_to_last_opened_file() {
     let file_path_for_picker = file_path.clone();
     let file_name_for_picker = file_name.clone();
 
-    let binding = MainPageBinding::new(MainPageDependencies {
-        action_handlers: MainPageActionHandlers {
+    let runtime = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies {
+        action_handlers: ChoreoMainActionHandlers {
             pick_choreo_file: Some(Rc::new(move || {
                 Some(OpenChoreoRequested {
                     file_path: Some(file_path_for_picker.clone()),
@@ -245,25 +245,25 @@ fn binding_saves_current_choreography_back_to_last_opened_file() {
                     contents: contents_for_picker.clone(),
                 })
             })),
-            ..MainPageActionHandlers::default()
+            ..ChoreoMainActionHandlers::default()
         },
-        ..MainPageDependencies::default()
+        ..ChoreoMainRuntimeDependencies::default()
     });
 
-    binding.dispatch(ChoreoMainAction::RequestOpenChoreo(OpenChoreoRequested {
+    runtime.dispatch(ChoreoMainAction::RequestOpenChoreo(OpenChoreoRequested {
         file_path: None,
         file_name: None,
         contents: String::new(),
     }));
-    binding.dispatch(ChoreoMainAction::ChoreographySettingsAction(
+    runtime.dispatch(ChoreoMainAction::ChoreographySettingsAction(
         ChoreographySettingsAction::UpdateName("Saved choreo".to_string()),
     ));
-    binding.dispatch(ChoreoMainAction::ChoreographySettingsAction(
+    runtime.dispatch(ChoreoMainAction::ChoreographySettingsAction(
         ChoreographySettingsAction::UpdateSelectedScene(UpdateSelectedSceneAction::SceneName(
             "Saved intro".to_string(),
         )),
     ));
-    binding.dispatch(ChoreoMainAction::RequestSaveChoreo);
+    runtime.dispatch(ChoreoMainAction::RequestSaveChoreo);
 
     let saved_contents =
         fs::read_to_string(&temp_file).expect("saved .choreo file should be readable");
@@ -281,12 +281,12 @@ fn binding_saves_current_choreography_back_to_last_opened_file() {
 }
 
 #[test]
-fn binding_uses_pick_audio_handler_to_open_selected_file_and_show_audio_panel() {
+fn runtime_uses_pick_audio_handler_to_open_selected_file_and_show_audio_panel() {
     let (open_audio_sender, open_audio_receiver) = bounded::<OpenAudioFileCommand>(8);
-    let binding = MainPageBinding::new(MainPageDependencies {
-        action_handlers: MainPageActionHandlers {
+    let runtime = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies {
+        action_handlers: ChoreoMainActionHandlers {
             pick_audio_path: Some(Rc::new(|| Some("C:/music.mp3".to_string()))),
-            ..MainPageActionHandlers::default()
+            ..ChoreoMainActionHandlers::default()
         },
         behavior_dependencies: ChoreoMainBehaviorDependencies {
             open_audio_sender: Some(open_audio_sender),
@@ -294,7 +294,7 @@ fn binding_uses_pick_audio_handler_to_open_selected_file_and_show_audio_panel() 
         },
     });
 
-    binding.dispatch(ChoreoMainAction::RequestOpenAudio(OpenAudioRequested {
+    runtime.dispatch(ChoreoMainAction::RequestOpenAudio(OpenAudioRequested {
         file_path: String::new(),
         trace_context: None,
     }));
@@ -305,20 +305,20 @@ fn binding_uses_pick_audio_handler_to_open_selected_file_and_show_audio_panel() 
     let mut errors = Vec::new();
 
     check_eq!(errors, forwarded.file_path, "C:/music.mp3");
-    check!(errors, binding.state().borrow().is_audio_player_open);
+    check!(errors, runtime.state().borrow().is_audio_player_open);
 
     assert_no_errors(errors);
 }
 
 #[test]
-fn binding_opens_audio_file_and_toggles_play_pause_from_main_audio_actions() {
+fn runtime_opens_audio_file_and_toggles_play_pause_from_main_audio_actions() {
     let temp_file = unique_temp_file("wav");
     write_test_wav(&temp_file);
     let file_path = temp_file.to_string_lossy().into_owned();
 
-    let binding = MainPageBinding::new(MainPageDependencies::default());
+    let runtime = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies::default());
 
-    binding.request_open_audio(OpenAudioRequested {
+    runtime.request_open_audio(OpenAudioRequested {
         file_path: file_path.clone(),
         trace_context: None,
     });
@@ -326,7 +326,7 @@ fn binding_opens_audio_file_and_toggles_play_pause_from_main_audio_actions() {
     let mut errors = Vec::new();
 
     {
-        let state = binding.state();
+        let state = runtime.state();
         let state = state.borrow();
 
         check_eq!(
@@ -342,19 +342,19 @@ fn binding_opens_audio_file_and_toggles_play_pause_from_main_audio_actions() {
         check!(errors, !state.audio_player_state.is_playing);
     }
 
-    binding.dispatch(ChoreoMainAction::AudioPlayerAction(
+    runtime.dispatch(ChoreoMainAction::AudioPlayerAction(
         AudioPlayerAction::TogglePlayPause,
     ));
     let became_playing = wait_until(
         Duration::from_millis(400),
         Duration::from_millis(20),
         || {
-            let _ = binding.tick_audio_runtime();
-            binding.state().borrow().audio_player_state.is_playing
+            let _ = runtime.tick_audio_runtime();
+            runtime.state().borrow().audio_player_state.is_playing
         },
     );
 
-    let state = binding.state();
+    let state = runtime.state();
     let state = state.borrow();
 
     check!(errors, state.audio_player_state.has_player);
@@ -367,26 +367,26 @@ fn binding_opens_audio_file_and_toggles_play_pause_from_main_audio_actions() {
 }
 
 #[test]
-fn binding_tick_clears_pending_seek_only_after_runtime_acknowledges_position() {
+fn runtime_tick_clears_pending_seek_only_after_runtime_acknowledges_position() {
     let temp_file = unique_temp_file("wav");
     write_test_wav(&temp_file);
-    let binding = MainPageBinding::new(MainPageDependencies::default());
+    let runtime = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies::default());
 
-    binding.request_open_audio(OpenAudioRequested {
+    runtime.request_open_audio(OpenAudioRequested {
         file_path: temp_file.to_string_lossy().into_owned(),
         trace_context: None,
     });
-    binding.dispatch(ChoreoMainAction::AudioPlayerAction(
+    runtime.dispatch(ChoreoMainAction::AudioPlayerAction(
         AudioPlayerAction::PositionDragStarted,
     ));
-    binding.dispatch(ChoreoMainAction::AudioPlayerAction(
+    runtime.dispatch(ChoreoMainAction::AudioPlayerAction(
         AudioPlayerAction::PositionDragCompleted { position: 0.25 },
     ));
 
     let mut errors = Vec::new();
 
     {
-        let state = binding.state();
+        let state = runtime.state();
         let state = state.borrow();
 
         check_eq!(
@@ -400,8 +400,8 @@ fn binding_tick_clears_pending_seek_only_after_runtime_acknowledges_position() {
         Duration::from_millis(400),
         Duration::from_millis(20),
         || {
-            let _ = binding.tick_audio_runtime();
-            binding
+            let _ = runtime.tick_audio_runtime();
+            runtime
                 .state()
                 .borrow()
                 .audio_player_state
@@ -410,7 +410,7 @@ fn binding_tick_clears_pending_seek_only_after_runtime_acknowledges_position() {
         },
     );
 
-    let state = binding.state();
+    let state = runtime.state();
     let state = state.borrow();
 
     check!(errors, acknowledged);
@@ -431,7 +431,7 @@ fn unique_temp_file(extension: &str) -> PathBuf {
         .expect("system time should be after unix epoch")
         .as_nanos();
     let mut path = std::env::temp_dir();
-    path.push(format!("rchoreo_main_binding_{nanos}.{extension}"));
+    path.push(format!("rchoreo_main_runtime_{nanos}.{extension}"));
     path
 }
 

@@ -7,7 +7,7 @@ pub use material_scheme_applier::ShellMaterialSchemeHost;
 
 use crate::AppShellStore;
 use crate::choreo_main::ChoreoMainBehaviorDependencies;
-use crate::choreo_main::MainPageDependencies;
+use crate::choreo_main::ChoreoMainRuntimeDependencies;
 use crate::preferences::PlatformPreferences;
 use crate::preferences::Preferences;
 use std::rc::Rc;
@@ -29,18 +29,18 @@ pub fn create_shell_host() -> AppShellStore {
 }
 
 pub fn create_shell_host_with_dependencies(
-    main_page_dependencies: MainPageDependencies,
+    main_page_dependencies: ChoreoMainRuntimeDependencies,
 ) -> AppShellStore {
     AppShellStore::new_with_dependencies(app_title(), main_page_dependencies)
 }
 
-pub fn default_main_page_dependencies() -> MainPageDependencies {
+pub fn default_main_page_dependencies() -> ChoreoMainRuntimeDependencies {
     let preferences: Rc<dyn Preferences> = Rc::new(PlatformPreferences::new(app_title()));
-    MainPageDependencies {
+    ChoreoMainRuntimeDependencies {
         behavior_dependencies: ChoreoMainBehaviorDependencies {
             preferences: Some(preferences),
             ..ChoreoMainBehaviorDependencies::default()
         },
-        ..MainPageDependencies::default()
+        ..ChoreoMainRuntimeDependencies::default()
     }
 }

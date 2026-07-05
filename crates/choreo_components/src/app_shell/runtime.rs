@@ -1,8 +1,8 @@
 use egui::Context;
 use egui::Visuals;
 
-use crate::choreo_main::MainPageBinding;
-use crate::choreo_main::MainPageDependencies;
+use crate::choreo_main::ChoreoMainRuntime;
+use crate::choreo_main::ChoreoMainRuntimeDependencies;
 use crate::choreo_main::actions::ChoreoMainAction;
 use crate::choreo_main::state::ChoreoMainState;
 use crate::material::ThemeMode;
@@ -14,14 +14,14 @@ use crate::settings::system_theme::effective_theme_mode;
 use super::effects::AppShellEffect;
 
 pub struct AppShellRuntime {
-    main_page_binding: MainPageBinding,
+    main_page_runtime: ChoreoMainRuntime,
 }
 
 impl AppShellRuntime {
     #[must_use]
-    pub fn new(main_page_dependencies: MainPageDependencies) -> Self {
+    pub fn new(main_page_dependencies: ChoreoMainRuntimeDependencies) -> Self {
         Self {
-            main_page_binding: MainPageBinding::new(main_page_dependencies),
+            main_page_runtime: ChoreoMainRuntime::new(main_page_dependencies),
         }
     }
 
@@ -32,17 +32,17 @@ impl AppShellRuntime {
     }
 
     pub fn tick_audio_runtime(&self) -> bool {
-        self.main_page_binding.tick_audio_runtime()
+        self.main_page_runtime.tick_audio_runtime()
     }
 
     #[must_use]
     pub fn audio_runtime_is_active(&self) -> bool {
-        self.main_page_binding.audio_runtime_is_active()
+        self.main_page_runtime.audio_runtime_is_active()
     }
 
     #[must_use]
     pub fn snapshot_main_page_state(&self) -> ChoreoMainState {
-        let state = self.main_page_binding.state();
+        let state = self.main_page_runtime.state();
         state.borrow().clone()
     }
 
@@ -66,7 +66,7 @@ impl AppShellRuntime {
                     index,
                 ))
             });
-            self.main_page_binding.dispatch(action);
+            self.main_page_runtime.dispatch(action);
         }
     }
 
@@ -78,7 +78,7 @@ impl AppShellRuntime {
             }
             AppShellEffect::InitializeMainPage => {
                 let _span = start_dispatch_span(DispatchTraceMetadata::startup());
-                self.main_page_binding
+                self.main_page_runtime
                     .dispatch(ChoreoMainAction::Initialize);
             }
             AppShellEffect::RequestRepaint => {
@@ -88,7 +88,7 @@ impl AppShellRuntime {
             AppShellEffect::RouteExternalFilePath { file_path } => {
                 let mut span = start_dispatch_span(DispatchTraceMetadata::external_file());
                 span.set_bool_attribute("choreo.action.has_file_path", !file_path.is_empty());
-                self.main_page_binding.route_external_file_path(&file_path);
+                self.main_page_runtime.route_external_file_path(&file_path);
             }
         }
     }

@@ -6,9 +6,9 @@ use std::time::SystemTime;
 use std::time::UNIX_EPOCH;
 
 use crate::choreo_main::Report;
-use choreo_components::choreo_main::MainPageActionHandlers;
-use choreo_components::choreo_main::MainPageBinding;
-use choreo_components::choreo_main::MainPageDependencies;
+use choreo_components::choreo_main::ChoreoMainActionHandlers;
+use choreo_components::choreo_main::ChoreoMainRuntime;
+use choreo_components::choreo_main::ChoreoMainRuntimeDependencies;
 use choreo_components::choreo_main::OpenAudioRequested;
 use choreo_components::choreo_main::actions::OpenChoreoRequested;
 use choreo_components::observability::TraceContext;
@@ -45,14 +45,14 @@ fn external_file_routing_spec() {
                     Rc::new(RefCell::new(Vec::new()));
                 let routed_choreo_for_handler = Rc::clone(&routed_choreo);
 
-                let binding = MainPageBinding::new(MainPageDependencies {
-                    action_handlers: MainPageActionHandlers {
+                let binding = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies {
+                    action_handlers: ChoreoMainActionHandlers {
                         request_open_choreo: Some(Rc::new(move |request| {
                             routed_choreo_for_handler.borrow_mut().push(request);
                         })),
-                        ..MainPageActionHandlers::default()
+                        ..ChoreoMainActionHandlers::default()
                     },
-                    ..MainPageDependencies::default()
+                    ..ChoreoMainRuntimeDependencies::default()
                 });
 
                 let choreo_file = unique_temp_file("choreo");
@@ -90,17 +90,17 @@ fn external_file_routing_spec() {
             let routed_images_for_handler = Rc::clone(&routed_images);
             let routed_audio_for_handler = Rc::clone(&routed_audio);
 
-            let binding = MainPageBinding::new(MainPageDependencies {
-                action_handlers: MainPageActionHandlers {
+            let binding = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies {
+                action_handlers: ChoreoMainActionHandlers {
                     request_open_image: Some(Rc::new(move |path| {
                         routed_images_for_handler.borrow_mut().push(path);
                     })),
                     request_open_audio: Some(Rc::new(move |request| {
                         routed_audio_for_handler.borrow_mut().push(request);
                     })),
-                    ..MainPageActionHandlers::default()
+                    ..ChoreoMainActionHandlers::default()
                 },
-                ..MainPageDependencies::default()
+                ..ChoreoMainRuntimeDependencies::default()
             });
 
             binding.route_external_file_path("C:/floor.svg");

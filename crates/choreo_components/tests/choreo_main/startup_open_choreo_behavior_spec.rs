@@ -5,8 +5,8 @@ use std::time::SystemTime;
 use std::time::UNIX_EPOCH;
 
 use choreo_components::choreo_main::ChoreoMainBehaviorDependencies;
-use choreo_components::choreo_main::MainPageBinding;
-use choreo_components::choreo_main::MainPageDependencies;
+use choreo_components::choreo_main::ChoreoMainRuntime;
+use choreo_components::choreo_main::ChoreoMainRuntimeDependencies;
 use choreo_components::choreo_main::actions::ChoreoMainAction;
 use choreo_components::choreo_main::actions::OpenChoreoRequested;
 use choreo_components::preferences::InMemoryPreferences;
@@ -57,12 +57,12 @@ fn startup_open_choreo_behavior_spec() {
                     file_path.clone(),
                 );
 
-                let binding = MainPageBinding::new(MainPageDependencies {
+                let binding = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies {
                     behavior_dependencies: ChoreoMainBehaviorDependencies {
                         preferences: Some(Rc::clone(&preferences)),
                         ..ChoreoMainBehaviorDependencies::default()
                     },
-                    ..MainPageDependencies::default()
+                    ..ChoreoMainRuntimeDependencies::default()
                 });
 
                 binding.dispatch(ChoreoMainAction::Initialize);
@@ -100,12 +100,12 @@ fn startup_open_choreo_behavior_spec() {
                     missing_file.to_string_lossy().into_owned(),
                 );
 
-                let binding = MainPageBinding::new(MainPageDependencies {
+                let binding = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies {
                     behavior_dependencies: ChoreoMainBehaviorDependencies {
                         preferences: Some(Rc::clone(&preferences)),
                         ..ChoreoMainBehaviorDependencies::default()
                     },
-                    ..MainPageDependencies::default()
+                    ..ChoreoMainRuntimeDependencies::default()
                 });
 
                 binding.dispatch(ChoreoMainAction::Initialize);
@@ -145,12 +145,12 @@ fn startup_open_choreo_behavior_spec() {
                     .expect("temp choreography file should be readable");
                 let preferences: Rc<dyn Preferences> = Rc::new(InMemoryPreferences::new());
 
-                let binding = MainPageBinding::new(MainPageDependencies {
+                let binding = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies {
                     behavior_dependencies: ChoreoMainBehaviorDependencies {
                         preferences: Some(Rc::clone(&preferences)),
                         ..ChoreoMainBehaviorDependencies::default()
                     },
-                    ..MainPageDependencies::default()
+                    ..ChoreoMainRuntimeDependencies::default()
                 });
 
                 binding.dispatch(ChoreoMainAction::RequestOpenChoreo(OpenChoreoRequested {

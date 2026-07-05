@@ -1,7 +1,7 @@
 use egui::Context;
 use std::time::Duration;
 
-use crate::choreo_main::MainPageDependencies;
+use crate::choreo_main::ChoreoMainRuntimeDependencies;
 
 pub mod actions;
 pub mod effects;
@@ -36,7 +36,7 @@ impl AppShellStore {
     #[must_use]
     pub fn new_with_dependencies(
         title: impl Into<String>,
-        main_page_dependencies: MainPageDependencies,
+        main_page_dependencies: ChoreoMainRuntimeDependencies,
     ) -> Self {
         Self {
             state: AppShellState::new(title),
@@ -106,8 +106,8 @@ mod app_shell_store_spec {
     use std::time::UNIX_EPOCH;
 
     use super::AppShellStore;
-    use crate::choreo_main::MainPageActionHandlers;
-    use crate::choreo_main::MainPageDependencies;
+    use crate::choreo_main::ChoreoMainActionHandlers;
+    use crate::choreo_main::ChoreoMainRuntimeDependencies;
     use crate::choreo_main::actions::OpenChoreoRequested;
     use crate::settings::actions::SettingsAction;
 
@@ -138,14 +138,14 @@ mod app_shell_store_spec {
         let routed_requests_for_handler = Rc::clone(&routed_requests);
         let mut shell = AppShellStore::new_with_dependencies(
             "ChoreoApp",
-            MainPageDependencies {
-                action_handlers: MainPageActionHandlers {
+            ChoreoMainRuntimeDependencies {
+                action_handlers: ChoreoMainActionHandlers {
                     request_open_choreo: Some(Rc::new(move |request| {
                         routed_requests_for_handler.borrow_mut().push(request);
                     })),
-                    ..MainPageActionHandlers::default()
+                    ..ChoreoMainActionHandlers::default()
                 },
-                ..MainPageDependencies::default()
+                ..ChoreoMainRuntimeDependencies::default()
             },
         );
         let path = unique_temp_file("choreo");

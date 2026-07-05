@@ -1,4 +1,6 @@
+use std::cell::RefCell;
 use std::path::Path;
+use std::rc::Rc;
 
 use choreo_master_mobile_json::export_to_file;
 use choreo_master_mobile_json::import;
@@ -16,6 +18,7 @@ use crate::choreography_settings::actions::ChoreographySettingsAction;
 use crate::choreography_settings::state::SelectedSceneState;
 use crate::observability::SpanGuard;
 use crate::observability::current_trace_context;
+use crate::observability::start_button_action_span;
 use crate::observability::start_internal_span;
 use crate::scenes::state::parse_timestamp_seconds;
 use crate::settings::actions::SettingsAction;
@@ -24,8 +27,11 @@ use super::actions::ChoreoMainAction;
 use super::actions::OpenAudioRequested;
 use super::actions::OpenChoreoRequested;
 use super::actions::OpenSvgFileCommand;
+use super::behaviors::ChoreoMainBehaviorDependencies;
 use super::behaviors::ChoreoMainBehaviors;
-use super::main_page_binding::MainPageActionHandlers;
+use super::messages::CloseDialogCommand;
+use super::messages::OpenImageRequested;
+use super::messages::ShowDialogCommand;
 use super::open_audio_behavior;
 use super::reducer::interaction_mode_from_index;
 use super::reducer::map_global_interaction_mode;
@@ -33,10 +39,210 @@ use super::reducer::reduce;
 use super::reducer::reduce_with_behaviors;
 use super::reducer::sync_audio_position_internal;
 use super::state::ChoreoMainState;
+use super::store::ChoreoMainStore;
+
+#[derive(Clone, Default)]
+pub struct ChoreoMainActionHandlers {
+    pub pick_choreo_file: Option<Rc<dyn Fn() -> Option<OpenChoreoRequested>>>,
+    pub pick_audio_path: Option<Rc<dyn Fn() -> Option<String>>>,
+    pub pick_image_path: Option<Rc<dyn Fn() -> Option<String>>>,
+    pub request_open_choreo: Option<Rc<dyn Fn(OpenChoreoRequested)>>,
+    pub request_open_audio: Option<Rc<dyn Fn(OpenAudioRequested)>>,
+    pub request_open_image: Option<Rc<dyn Fn(String)>>,
+}
+
+#[derive(Default)]
+pub struct ChoreoMainRuntimeDependencies {
+    pub action_handlers: ChoreoMainActionHandlers,
+    pub behavior_dependencies: ChoreoMainBehaviorDependencies,
+}
+
+pub struct ChoreoMainRuntime {
+    store: ChoreoMainStore,
+    action_handlers: ChoreoMainActionHandlers,
+    behaviors: ChoreoMainBehaviors,
+    audio_runtime: RefCell<AudioPlayerRuntime>,
+}
+
+impl ChoreoMainRuntime {
+    #[must_use]
+    pub fn new(deps: ChoreoMainRuntimeDependencies) -> Self {
+        let ChoreoMainRuntimeDependencies {
+            action_handlers,
+            behavior_dependencies,
+        } = deps;
+        let behaviors = ChoreoMainBehaviors::from_dependencies(behavior_dependencies);
+        let store = ChoreoMainStore::with_default_state();
+        let audio_backend = store.state().borrow().settings_state.audio_player_backend;
+        Self {
+            store,
+            action_handlers,
+            behaviors,
+            audio_runtime: RefCell::new(AudioPlayerRuntime::new(audio_backend)),
+        }
+    }
+
+    pub fn dispatch(&self, action: ChoreoMainAction) {
+        let _span = action.starts_user_trace_span().then(|| {
+            start_button_action_span(action.trace_source_component(), action.trace_action_type())
+        });
+        let action = action.with_trace_context_from_current_span();
+        let state = self.store.state();
+        let mut state = state.borrow_mut();
+        let mut audio_runtime = self.audio_runtime.borrow_mut();
+        {
+            let _span = start_choreo_main_step_span("choreo.main.reduce", &action);
+            reduce_with_behaviors(&mut state, action.clone());
+        }
+        {
+            let _span = start_choreo_main_step_span("choreo.main.apply_behaviors", &action);
+            apply_action_behaviors(&mut state, &action, &self.behaviors);
+        }
+        {
+            let _span = start_choreo_main_step_span("choreo.main.audio_side_effects", &action);
+            apply_audio_action_side_effects(&mut state, &mut audio_runtime, &action);
+        }
+
+        {
+            let _span = start_choreo_main_step_span("choreo.main.consume_outgoing", &action);
+            consume_outgoing_commands(
+                &mut state,
+                &self.action_handlers,
+                &self.behaviors,
+                &mut audio_runtime,
+            );
+        }
+    }
+
+    #[must_use]
+    pub fn tick_audio_runtime(&self) -> bool {
+        let state = self.store.state();
+        let mut state = state.borrow_mut();
+        let mut audio_runtime = self.audio_runtime.borrow_mut();
+        poll_audio_runtime(&mut state, &mut audio_runtime)
+    }
+
+    #[must_use]
+    pub fn audio_runtime_is_active(&self) -> bool {
+        let state = self.store.state();
+        let state = state.borrow();
+        let audio_state = &state.audio_player_state;
+        audio_state.has_player
+            && (audio_state.is_playing || audio_state.pending_seek_position.is_some())
+    }
+
+    pub fn show_dialog(&self, command: ShowDialogCommand) {
+        self.store.show_dialog(command);
+    }
+
+    pub fn hide_dialog(&self, command: CloseDialogCommand) {
+        self.store.hide_dialog(command);
+    }
+
+    pub fn request_open_audio(&self, request: OpenAudioRequested) {
+        let state = self.store.state();
+        let mut state = state.borrow_mut();
+        let mut audio_runtime = self.audio_runtime.borrow_mut();
+        enqueue_open_audio_request(&mut state, request);
+        consume_outgoing_commands(
+            &mut state,
+            &self.action_handlers,
+            &self.behaviors,
+            &mut audio_runtime,
+        );
+    }
+
+    pub fn request_open_image(&self, request: OpenImageRequested) {
+        let state = self.store.state();
+        let mut state = state.borrow_mut();
+        let mut audio_runtime = self.audio_runtime.borrow_mut();
+        reduce_with_behaviors(
+            &mut state,
+            ChoreoMainAction::RequestOpenImage {
+                file_path: request.file_path,
+            },
+        );
+        consume_outgoing_commands(
+            &mut state,
+            &self.action_handlers,
+            &self.behaviors,
+            &mut audio_runtime,
+        );
+    }
+
+    pub fn open_svg_file(&self, command: OpenSvgFileCommand) {
+        let state = self.store.state();
+        let mut state = state.borrow_mut();
+        let action = ChoreoMainAction::ApplyOpenSvgFile(command);
+        reduce_with_behaviors(&mut state, action.clone());
+        apply_action_behaviors(&mut state, &action, &self.behaviors);
+    }
+
+    pub fn route_external_file_path(&self, file_path: &str) {
+        if file_path.trim().is_empty() {
+            return;
+        }
+
+        let extension = Path::new(file_path)
+            .extension()
+            .and_then(|value| value.to_str())
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+
+        if extension == "choreo" {
+            let Ok(contents) = std::fs::read_to_string(file_path) else {
+                return;
+            };
+            let file_name = Path::new(file_path)
+                .file_name()
+                .map(|value| value.to_string_lossy().into_owned());
+            let command = OpenChoreoRequested {
+                file_path: Some(file_path.to_string()),
+                file_name,
+                contents,
+            };
+            let state = self.store.state();
+            let mut state = state.borrow_mut();
+            let mut audio_runtime = self.audio_runtime.borrow_mut();
+            reduce_with_behaviors(&mut state, ChoreoMainAction::RequestOpenChoreo(command));
+            consume_outgoing_commands(
+                &mut state,
+                &self.action_handlers,
+                &self.behaviors,
+                &mut audio_runtime,
+            );
+            return;
+        }
+
+        if extension == "svg" {
+            self.request_open_image(OpenImageRequested {
+                file_path: file_path.to_string(),
+            });
+            return;
+        }
+
+        if extension == "mp3" {
+            self.request_open_audio(OpenAudioRequested {
+                file_path: file_path.to_string(),
+                trace_context: None,
+            });
+        }
+    }
+
+    #[must_use]
+    pub fn store(&self) -> ChoreoMainStore {
+        self.store.clone()
+    }
+
+    #[must_use]
+    pub fn state(&self) -> Rc<RefCell<ChoreoMainState>> {
+        self.store.state()
+    }
+}
 
 pub(crate) fn consume_outgoing_commands(
     state: &mut ChoreoMainState,
-    handlers: &MainPageActionHandlers,
+    handlers: &ChoreoMainActionHandlers,
     behaviors: &ChoreoMainBehaviors,
     audio_runtime: &mut AudioPlayerRuntime,
 ) {
@@ -97,7 +303,7 @@ pub(crate) fn consume_outgoing_commands(
 fn route_open_choreo_request(
     state: &mut ChoreoMainState,
     request: OpenChoreoRequested,
-    handlers: &MainPageActionHandlers,
+    handlers: &ChoreoMainActionHandlers,
     behaviors: &ChoreoMainBehaviors,
     audio_runtime: &mut AudioPlayerRuntime,
 ) {
@@ -136,7 +342,7 @@ fn route_open_choreo_request(
 fn apply_open_choreo_request(
     state: &mut ChoreoMainState,
     request: OpenChoreoRequested,
-    handlers: &MainPageActionHandlers,
+    handlers: &ChoreoMainActionHandlers,
     behaviors: &ChoreoMainBehaviors,
     audio_runtime: &mut AudioPlayerRuntime,
 ) -> bool {
@@ -204,7 +410,7 @@ fn apply_open_choreo_request(
 fn route_open_svg_command(
     command: OpenSvgFileCommand,
     state: &mut ChoreoMainState,
-    handlers: &MainPageActionHandlers,
+    handlers: &ChoreoMainActionHandlers,
     behaviors: &ChoreoMainBehaviors,
 ) {
     let mut span = start_command_route_span("choreo.main.resolve_open_svg_command");
@@ -282,7 +488,7 @@ fn route_open_audio_request(
     state: &mut ChoreoMainState,
     audio_runtime: &mut AudioPlayerRuntime,
     request: OpenAudioRequested,
-    handlers: &MainPageActionHandlers,
+    handlers: &ChoreoMainActionHandlers,
     behaviors: &ChoreoMainBehaviors,
     allow_picker_fallback: bool,
 ) {
@@ -598,6 +804,20 @@ fn apply_save_choreo_request(state: &mut ChoreoMainState, file_path: &str) {
 
 pub(crate) fn enqueue_open_audio_request(state: &mut ChoreoMainState, request: OpenAudioRequested) {
     open_audio_behavior::request_open_audio(state, request);
+}
+
+fn start_choreo_main_step_span(name: &'static str, action: &ChoreoMainAction) -> SpanGuard {
+    if !action.starts_user_trace_span() {
+        return SpanGuard::empty();
+    }
+
+    let mut span = start_internal_span(name, None);
+    span.set_string_attribute("choreo.action.type", action.trace_action_type());
+    span.set_string_attribute(
+        "choreo.ui.source",
+        action.trace_source_component().to_string(),
+    );
+    span
 }
 
 fn start_command_route_span(name: &'static str) -> SpanGuard {

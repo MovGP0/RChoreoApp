@@ -19,9 +19,9 @@
 - `apps/desktop/src/observability.rs` initializes OTLP trace export for
   `debug-otel` builds when OTEL endpoint environment variables are present.
   It supports Aspire's OTLP/gRPC endpoint and OTLP/HTTP.
-- `crates/choreo_components/src/choreo_main/main_page_binding.rs` creates a
+- `crates/choreo_components/src/choreo_main/runtime.rs` creates a
   root span for each dispatched `ChoreoMainAction`.
-- UI actions fan out through `MainPageBinding` and the behavior pipeline in `crates/choreo_components/src/choreo_main/`.
+- UI actions fan out through `ChoreoMainRuntime` and the behavior pipeline in `crates/choreo_components/src/choreo_main/`.
 - Workspace already separates app targets (`apps/desktop`, `apps/android`, `apps/wasm`), which supports desktop-only integration.
 
 ## Design Summary
@@ -129,7 +129,7 @@ impl Drop for OTelGuard {
   - `OpenChoreoRequested`
   - `OpenAudioRequested`
   - `OpenAudioFileCommand`
-- In producers (`MainPageBinding` and action handlers), attach current trace metadata.
+- In producers (`ChoreoMainRuntime` and action handlers), attach current trace metadata.
 - In consumers (behaviors), create child spans from the incoming metadata.
 
 Example shape:

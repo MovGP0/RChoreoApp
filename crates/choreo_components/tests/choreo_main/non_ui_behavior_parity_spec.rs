@@ -1,12 +1,12 @@
-﻿use std::cell::RefCell;
+use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::mpsc::sync_channel;
 
 use crate::choreo_main::Report;
 use choreo_components::audio_player::OpenAudioFileCommand;
 use choreo_components::choreo_main::ChoreoMainBehaviorDependencies;
-use choreo_components::choreo_main::MainPageBinding;
-use choreo_components::choreo_main::MainPageDependencies;
+use choreo_components::choreo_main::ChoreoMainRuntime;
+use choreo_components::choreo_main::ChoreoMainRuntimeDependencies;
 use choreo_components::choreo_main::OpenAudioRequested;
 use choreo_components::choreo_main::OpenImageRequested;
 use choreo_components::choreo_main::OpenSvgFileCommand;
@@ -58,12 +58,12 @@ fn non_ui_behavior_parity_spec() {
             "forwards open-audio requests to audio command sender",
             |_| {
                 let (open_audio_sender, open_audio_receiver) = bounded::<OpenAudioFileCommand>(8);
-                let binding = MainPageBinding::new(MainPageDependencies {
+                let binding = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies {
                     behavior_dependencies: ChoreoMainBehaviorDependencies {
                         open_audio_sender: Some(open_audio_sender),
                         ..ChoreoMainBehaviorDependencies::default()
                     },
-                    ..MainPageDependencies::default()
+                    ..ChoreoMainRuntimeDependencies::default()
                 });
 
                 binding.request_open_audio(OpenAudioRequested {
@@ -84,14 +84,14 @@ fn non_ui_behavior_parity_spec() {
                 let global_state_store = GlobalStateActor::new();
                 let preferences: Rc<dyn Preferences> = Rc::new(InMemoryPreferences::new());
                 let (draw_floor_sender, draw_floor_receiver) = sync_channel(8);
-                let binding = MainPageBinding::new(MainPageDependencies {
+                let binding = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies {
                     behavior_dependencies: ChoreoMainBehaviorDependencies {
                         global_state_store: Some(Rc::clone(&global_state_store)),
                         preferences: Some(Rc::clone(&preferences)),
                         draw_floor_sender: Some(draw_floor_sender),
                         ..ChoreoMainBehaviorDependencies::default()
                     },
-                    ..MainPageDependencies::default()
+                    ..ChoreoMainRuntimeDependencies::default()
                 });
 
                 binding.request_open_image(OpenImageRequested {
@@ -125,12 +125,12 @@ fn non_ui_behavior_parity_spec() {
         spec.it(
             "uses the image picker result for empty open-image requests",
             |_| {
-                let binding = MainPageBinding::new(MainPageDependencies {
-                    action_handlers: choreo_components::choreo_main::MainPageActionHandlers {
+                let binding = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies {
+                    action_handlers: choreo_components::choreo_main::ChoreoMainActionHandlers {
                         pick_image_path: Some(Rc::new(|| Some("C:/picked-floor.svg".to_string()))),
-                        ..choreo_components::choreo_main::MainPageActionHandlers::default()
+                        ..choreo_components::choreo_main::ChoreoMainActionHandlers::default()
                     },
-                    ..MainPageDependencies::default()
+                    ..ChoreoMainRuntimeDependencies::default()
                 });
 
                 binding.request_open_image(OpenImageRequested {
@@ -161,14 +161,14 @@ fn non_ui_behavior_parity_spec() {
                 let global_state_store = GlobalStateActor::new();
                 let preferences: Rc<dyn Preferences> = Rc::new(InMemoryPreferences::new());
                 let (draw_floor_sender, draw_floor_receiver) = sync_channel(8);
-                let binding = MainPageBinding::new(MainPageDependencies {
+                let binding = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies {
                     behavior_dependencies: ChoreoMainBehaviorDependencies {
                         global_state_store: Some(Rc::clone(&global_state_store)),
                         preferences: Some(Rc::clone(&preferences)),
                         draw_floor_sender: Some(draw_floor_sender),
                         ..ChoreoMainBehaviorDependencies::default()
                     },
-                    ..MainPageDependencies::default()
+                    ..ChoreoMainRuntimeDependencies::default()
                 });
 
                 binding.dispatch(ChoreoMainAction::ApplyOpenSvgFile(OpenSvgFileCommand {
@@ -208,13 +208,13 @@ fn non_ui_behavior_parity_spec() {
                         GlobalStateModel::default(),
                     )),
                 ));
-                let binding = MainPageBinding::new(MainPageDependencies {
+                let binding = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies {
                     behavior_dependencies: ChoreoMainBehaviorDependencies {
                         global_state_store: Some(global_state_store),
                         state_machine: Some(Rc::clone(&state_machine)),
                         ..ChoreoMainBehaviorDependencies::default()
                     },
-                    ..MainPageDependencies::default()
+                    ..ChoreoMainRuntimeDependencies::default()
                 });
 
                 binding.dispatch(ChoreoMainAction::SelectMode { index: 1 });
