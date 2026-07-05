@@ -3,12 +3,9 @@
 use std::cell::RefCell;
 use std::fs;
 use std::path::Path;
-use std::path::PathBuf;
 use std::rc::Rc;
 use std::thread;
 use std::time::Duration;
-use std::time::SystemTime;
-use std::time::UNIX_EPOCH;
 
 use choreo_components::audio_player::OpenAudioFileCommand;
 use choreo_components::audio_player::actions::AudioPlayerAction;
@@ -30,6 +27,7 @@ use choreo_master_mobile_json::import;
 use choreo_models::ChoreographyModel;
 use choreo_models::ChoreographyModelMapper;
 use crossbeam_channel::bounded;
+use tempfile::TempDir;
 
 macro_rules! check_eq {
     ($errors:expr, $left:expr, $right:expr) => {
@@ -204,7 +202,7 @@ fn runtime_uses_pick_choreo_handler_to_load_selected_file() {
 
 #[test]
 fn runtime_saves_current_choreography_back_to_last_opened_file() {
-    let temp_file = unique_temp_file("choreo");
+    let temp_file = create_temp_file("choreo");
     let mut choreography = ChoreographyModel {
         name: "Before save".to_string(),
         ..ChoreographyModel::default()
@@ -224,10 +222,11 @@ fn runtime_saves_current_choreography_back_to_last_opened_file() {
     let mapper = ChoreographyModelMapper;
     let contents = export(&mapper.map_to_json(&choreography))
         .expect("test choreography should serialize to json");
-    fs::write(&temp_file, &contents).expect("temp .choreo file should be created");
+    fs::write(temp_file.path(), &contents).expect("temp .choreo file should be created");
 
-    let file_path = temp_file.to_string_lossy().into_owned();
+    let file_path = temp_file.path().to_string_lossy().into_owned();
     let file_name = temp_file
+        .path()
         .file_name()
         .and_then(|value| value.to_str())
         .expect("temp file should have a name")
@@ -266,7 +265,7 @@ fn runtime_saves_current_choreography_back_to_last_opened_file() {
     runtime.dispatch(ChoreoMainAction::RequestSaveChoreo);
 
     let saved_contents =
-        fs::read_to_string(&temp_file).expect("saved .choreo file should be readable");
+        fs::read_to_string(temp_file.path()).expect("saved .choreo file should be readable");
     let saved_json = import(&saved_contents).expect("saved .choreo contents should import");
 
     let mut errors = Vec::new();
@@ -276,8 +275,6 @@ fn runtime_saves_current_choreography_back_to_last_opened_file() {
     check_eq!(errors, saved_json.scenes[0].name, "Saved intro");
 
     assert_no_errors(errors);
-
-    let _ = fs::remove_file(temp_file);
 }
 
 #[test]
@@ -312,9 +309,9 @@ fn runtime_uses_pick_audio_handler_to_open_selected_file_and_show_audio_panel() 
 
 #[test]
 fn runtime_opens_audio_file_and_toggles_play_pause_from_main_audio_actions() {
-    let temp_file = unique_temp_file("wav");
-    write_test_wav(&temp_file);
-    let file_path = temp_file.to_string_lossy().into_owned();
+    let temp_file = create_temp_file("wav");
+    write_test_wav(temp_file.path());
+    let file_path = temp_file.path().to_string_lossy().into_owned();
 
     let runtime = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies::default());
 
@@ -362,18 +359,16 @@ fn runtime_opens_audio_file_and_toggles_play_pause_from_main_audio_actions() {
     check!(errors, state.audio_player_state.is_playing);
 
     assert_no_errors(errors);
-
-    let _ = fs::remove_file(temp_file);
 }
 
 #[test]
 fn runtime_tick_clears_pending_seek_only_after_runtime_acknowledges_position() {
-    let temp_file = unique_temp_file("wav");
-    write_test_wav(&temp_file);
+    let temp_file = create_temp_file("wav");
+    write_test_wav(temp_file.path());
     let runtime = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies::default());
 
     runtime.request_open_audio(OpenAudioRequested {
-        file_path: temp_file.to_string_lossy().into_owned(),
+        file_path: temp_file.path().to_string_lossy().into_owned(),
         trace_context: None,
     });
     runtime.dispatch(ChoreoMainAction::AudioPlayerAction(
@@ -421,18 +416,26 @@ fn runtime_tick_clears_pending_seek_only_after_runtime_acknowledges_position() {
     check_eq!(errors, state.audio_player_state.position, 0.25);
 
     assert_no_errors(errors);
-
-    let _ = fs::remove_file(temp_file);
 }
 
-fn unique_temp_file(extension: &str) -> PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("system time should be after unix epoch")
-        .as_nanos();
-    let mut path = std::env::temp_dir();
-    path.push(format!("rchoreo_main_runtime_{nanos}.{extension}"));
-    path
+struct TempFile {
+    _temp_dir: TempDir,
+    path: std::path::PathBuf,
+}
+
+impl TempFile {
+    fn path(&self) -> &Path {
+        &self.path
+    }
+}
+
+fn create_temp_file(extension: &str) -> TempFile {
+    let temp_dir = tempfile::tempdir().expect("temp dir should be created");
+    let path = temp_dir.path().join(format!("test.{extension}"));
+    TempFile {
+        _temp_dir: temp_dir,
+        path,
+    }
 }
 
 fn write_test_wav(path: &Path) {

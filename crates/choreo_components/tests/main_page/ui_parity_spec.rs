@@ -1,4 +1,4 @@
-﻿use crate::main_page::Report;
+use crate::main_page::Report;
 use crate::main_page::actions::ChoreoMainAction;
 use crate::main_page::reducer::reduce;
 use crate::main_page::state::ChoreoMainState;
@@ -40,6 +40,7 @@ use material3::components::drawer_host::actions::DrawerHostAction;
 use material3::components::drawer_host::state::DrawerHostOpenMode;
 use material3::components::drawer_host::ui::compute_layout as compute_drawer_host_layout;
 use material3::components::drawer_host::ui::overlay_visible as drawer_host_overlay_visible;
+use tempfile::TempDir;
 
 macro_rules! check_eq {
     ($errors:expr, $left:expr, $right:expr) => {
@@ -549,9 +550,8 @@ fn ui_parity_spec() {
         spec.it(
             "enables shared scenes save when a choreography file path exists",
             |_| {
-                let temp_root = std::env::temp_dir().join("rchoreo_main_page_save_enablement_spec");
-                std::fs::create_dir_all(&temp_root).expect("temp dir should be created");
-                let file_path = temp_root.join("demo.choreo");
+                let temp_dir = TempDir::new().expect("temp dir should be created");
+                let file_path = temp_dir.path().join("demo.choreo");
                 std::fs::write(&file_path, "{}").expect("temp file should be created");
 
                 let mut state = ChoreoMainState {
@@ -567,9 +567,6 @@ fn ui_parity_spec() {
                 check!(errors, pane_state.can_save_choreo);
 
                 assert_no_errors(errors);
-
-                let _ = std::fs::remove_file(file_path);
-                let _ = std::fs::remove_dir(temp_root);
             },
         );
 

@@ -898,6 +898,7 @@ dependencies = [
  "serde_json",
  "serial_test",
  "symphonia",
+ "tempfile",
  "time 0.3.47",
  "web-sys",
 ]

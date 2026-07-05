@@ -9,9 +9,7 @@ use crate::floor::floor_component::state::TouchAction;
 use crate::floor::floor_component::state::TouchDeviceType;
 use crate::floor::floor_component::ui::floor_canvas_color_roles;
 use std::fs;
-use std::path::PathBuf;
-use std::time::SystemTime;
-use std::time::UNIX_EPOCH;
+use tempfile::TempDir;
 
 macro_rules! check_eq {
     ($errors:expr, $left:expr, $right:expr) => {
@@ -151,9 +149,10 @@ fn draw_floor_builds_expected_layer_order_and_primitives() {
 
 #[test]
 fn draw_floor_reads_svg_file_for_egui_overlay_image() {
-    let path = unique_temp_svg_path();
+    let svg_file = create_temp_svg_file();
+    let path = svg_file.path();
     fs::write(
-        &path,
+        path,
         r##"<svg viewBox="0 0 100 50">
   <line x1="0" y1="0" x2="100" y2="50" stroke="#ff0000" stroke-width="2" />
   <polyline points="0,50 50,0 100,50" stroke="#0000ff" fill="none" />
@@ -172,7 +171,7 @@ fn draw_floor_reads_svg_file_for_egui_overlay_image() {
 
     let mut errors = Vec::new();
 
-    let expected_bytes = fs::read(&path).expect("test svg should still exist");
+    let expected_bytes = fs::read(path).expect("test svg should still exist");
     check_eq!(
         errors,
         state.svg_source_path.as_deref(),
@@ -197,7 +196,6 @@ fn draw_floor_reads_svg_file_for_egui_overlay_image() {
         )
     );
 
-    let _ = fs::remove_file(path);
     assert_no_errors(errors);
 }
 
@@ -229,14 +227,24 @@ fn layout_reserves_header_and_binds_overlay_to_floor_coordinates() {
     assert_no_errors(errors);
 }
 
-fn unique_temp_svg_path() -> PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("system time should be after unix epoch")
-        .as_nanos();
-    let mut path = std::env::temp_dir();
-    path.push(format!("rchoreo_floor_overlay_{nanos}.svg"));
-    path
+struct TempSvgFile {
+    _temp_dir: TempDir,
+    path: std::path::PathBuf,
+}
+
+impl TempSvgFile {
+    fn path(&self) -> &std::path::Path {
+        &self.path
+    }
+}
+
+fn create_temp_svg_file() -> TempSvgFile {
+    let temp_dir = tempfile::tempdir().expect("temp dir should be created");
+    let path = temp_dir.path().join("floor_overlay.svg");
+    TempSvgFile {
+        _temp_dir: temp_dir,
+        path,
+    }
 }
 
 #[test]
@@ -482,9 +490,10 @@ fn side_position_labels_scale_with_floor_transform() {
 
 #[test]
 fn overlays_scale_with_available_layout_size_like_floor() {
-    let svg_path = unique_temp_svg_path();
+    let svg_file = create_temp_svg_file();
+    let svg_path = svg_file.path();
     fs::write(
-        &svg_path,
+        svg_path,
         r##"<svg viewBox="0 0 100 50"><path d="M 0 0 L 100 50" stroke="#ff0000" /></svg>"##,
     )
     .expect("test svg should be written");
@@ -557,7 +566,6 @@ fn overlays_scale_with_available_layout_size_like_floor() {
         floor_scale_ratio,
     );
 
-    let _ = fs::remove_file(svg_path);
     assert_no_errors(errors);
 }
 

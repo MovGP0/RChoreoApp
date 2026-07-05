@@ -1,9 +1,6 @@
 use std::cell::RefCell;
 use std::fs;
-use std::path::PathBuf;
 use std::rc::Rc;
-use std::time::SystemTime;
-use std::time::UNIX_EPOCH;
 
 use crate::choreo_main::Report;
 use choreo_components::choreo_main::ChoreoMainActionHandlers;
@@ -12,6 +9,7 @@ use choreo_components::choreo_main::ChoreoMainRuntimeDependencies;
 use choreo_components::choreo_main::OpenAudioRequested;
 use choreo_components::choreo_main::actions::OpenChoreoRequested;
 use choreo_components::observability::TraceContext;
+use tempfile::TempDir;
 
 macro_rules! check_eq {
     ($errors:expr, $left:expr, $right:expr) => {
@@ -55,11 +53,11 @@ fn external_file_routing_spec() {
                     ..ChoreoMainRuntimeDependencies::default()
                 });
 
-                let choreo_file = unique_temp_file("choreo");
+                let choreo_file = create_temp_file("choreo");
                 let contents = "demo choreography";
-                fs::write(&choreo_file, contents).expect("test should write .choreo file");
+                fs::write(choreo_file.path(), contents).expect("test should write .choreo file");
 
-                binding.route_external_file_path(&choreo_file.to_string_lossy());
+                binding.route_external_file_path(&choreo_file.path().to_string_lossy());
 
                 let routed = routed_choreo.borrow();
                 let mut errors = Vec::new();
@@ -68,18 +66,19 @@ fn external_file_routing_spec() {
                 check_eq!(
                     errors,
                     routed[0].file_path.as_deref(),
-                    Some(choreo_file.to_string_lossy().as_ref())
+                    Some(choreo_file.path().to_string_lossy().as_ref())
                 );
                 check_eq!(
                     errors,
                     routed[0].file_name.as_deref(),
-                    choreo_file.file_name().and_then(|value| value.to_str())
+                    choreo_file
+                        .path()
+                        .file_name()
+                        .and_then(|value| value.to_str())
                 );
                 check_eq!(errors, routed[0].contents, contents);
 
                 assert_no_errors(errors);
-
-                let _ = fs::remove_file(choreo_file);
             },
         );
 
@@ -124,12 +123,22 @@ fn external_file_routing_spec() {
     assert!(report.is_success());
 }
 
-fn unique_temp_file(extension: &str) -> PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("system time should be after unix epoch")
-        .as_nanos();
-    let mut path = std::env::temp_dir();
-    path.push(format!("rchoreo_{nanos}.{extension}"));
-    path
+struct TempFile {
+    _temp_dir: TempDir,
+    path: std::path::PathBuf,
+}
+
+impl TempFile {
+    fn path(&self) -> &std::path::Path {
+        &self.path
+    }
+}
+
+fn create_temp_file(extension: &str) -> TempFile {
+    let temp_dir = tempfile::tempdir().expect("temp dir should be created");
+    let path = temp_dir.path().join(format!("external.{extension}"));
+    TempFile {
+        _temp_dir: temp_dir,
+        path,
+    }
 }

@@ -4,6 +4,7 @@ use super::create_state;
 use super::reducer::reduce;
 use super::scene_model;
 use std::fs;
+use tempfile::TempDir;
 
 #[test]
 fn save_choreo_maps_scene_view_state_back_to_model() {
@@ -20,9 +21,8 @@ fn save_choreo_maps_scene_view_state_back_to_model() {
         },
     );
 
-    let temp_root = std::env::temp_dir().join("rchoreo_scenes_save_map_back_spec");
-    fs::create_dir_all(&temp_root).expect("temp dir should be created");
-    let existing_path = temp_root.join("saved.choreo");
+    let temp_dir = TempDir::new().expect("temp dir should be created");
+    let existing_path = temp_dir.path().join("saved.choreo");
     fs::write(&existing_path, "{}").expect("temp file should be created");
     state.last_opened_choreo_file = Some(existing_path.to_string_lossy().into_owned());
     state.scenes[0].text = "  details  ".to_string();
@@ -64,9 +64,6 @@ fn save_choreo_maps_scene_view_state_back_to_model() {
         "Assertion failures:\n{}",
         errors.join("\n")
     );
-
-    let _ = fs::remove_file(existing_path);
-    let _ = fs::remove_dir(temp_root);
 }
 
 #[test]
@@ -99,16 +96,15 @@ fn save_choreo_requires_existing_file_for_enablement_parity() {
         },
     );
 
-    let temp_root = std::env::temp_dir().join("rchoreo_scenes_save_enablement_spec");
-    fs::create_dir_all(&temp_root).expect("temp dir should be created");
-    let missing_path = temp_root.join("missing.choreo");
+    let temp_dir = TempDir::new().expect("temp dir should be created");
+    let missing_path = temp_dir.path().join("missing.choreo");
     state.last_opened_choreo_file = Some(missing_path.to_string_lossy().into_owned());
 
     reduce(&mut state, ScenesAction::SaveChoreography);
 
     let can_save_after_missing_file = state.can_save_choreo;
 
-    let existing_path = temp_root.join("existing.choreo");
+    let existing_path = temp_dir.path().join("existing.choreo");
     fs::write(&existing_path, "{}").expect("temp file should be created");
     state.last_opened_choreo_file = Some(existing_path.to_string_lossy().into_owned());
 
@@ -135,7 +131,4 @@ fn save_choreo_requires_existing_file_for_enablement_parity() {
         "Assertion failures:\n{}",
         errors.join("\n")
     );
-
-    let _ = fs::remove_file(existing_path);
-    let _ = fs::remove_dir(temp_root);
 }

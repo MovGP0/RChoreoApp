@@ -1,15 +1,13 @@
-﻿use std::fs;
+use std::fs;
 use std::path::Path;
-use std::path::PathBuf;
 use std::thread;
 use std::time::Duration;
-use std::time::SystemTime;
-use std::time::UNIX_EPOCH;
 
 use choreo_components::audio_player::AudioPlayerBackend;
 use choreo_components::audio_player::runtime::AudioPlayerRuntime;
 use choreo_components::audio_player::runtime::apply_player_sample;
 use choreo_components::audio_player::state::AudioPlayerState;
+use tempfile::TempDir;
 
 macro_rules! check_eq {
     ($errors:expr, $left:expr, $right:expr) => {
@@ -45,19 +43,18 @@ fn assert_no_errors(errors: Vec<String>) {
 #[test]
 fn runtime_creates_player_for_platform_backend() {
     let mut runtime = AudioPlayerRuntime::new(AudioPlayerBackend::Rodio);
-    let path = unique_temp_file("wav");
-    write_test_wav(&path);
-    runtime.open_file(path.to_string_lossy().into_owned());
+    let audio_file = create_temp_audio_file("wav");
+    write_test_wav(audio_file.path());
+    runtime.open_file(audio_file.path().to_string_lossy().into_owned());
     assert!(runtime.has_player());
-    let _ = fs::remove_file(path);
 }
 
 #[test]
 fn runtime_sample_syncs_audio_state_from_player() {
     let mut runtime = AudioPlayerRuntime::new(AudioPlayerBackend::Rodio);
-    let path = unique_temp_file("wav");
-    write_test_wav(&path);
-    runtime.open_file(path.to_string_lossy().into_owned());
+    let audio_file = create_temp_audio_file("wav");
+    write_test_wav(audio_file.path());
+    runtime.open_file(audio_file.path().to_string_lossy().into_owned());
     runtime.seek_and_play(0.5);
     let is_playing = wait_until(
         Duration::from_millis(400),
@@ -121,18 +118,26 @@ fn runtime_sample_syncs_audio_state_from_player() {
     check!(errors, state.loop_enabled);
 
     assert_no_errors(errors);
-
-    let _ = fs::remove_file(path);
 }
 
-fn unique_temp_file(extension: &str) -> PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("system time should be after unix epoch")
-        .as_nanos();
-    let mut path = std::env::temp_dir();
-    path.push(format!("rchoreo_audio_runtime_{nanos}.{extension}"));
-    path
+struct TempAudioFile {
+    _temp_dir: TempDir,
+    path: std::path::PathBuf,
+}
+
+impl TempAudioFile {
+    fn path(&self) -> &Path {
+        &self.path
+    }
+}
+
+fn create_temp_audio_file(extension: &str) -> TempAudioFile {
+    let temp_dir = tempfile::tempdir().expect("temp dir should be created");
+    let path = temp_dir.path().join(format!("audio.{extension}"));
+    TempAudioFile {
+        _temp_dir: temp_dir,
+        path,
+    }
 }
 
 fn write_test_wav(path: &Path) {

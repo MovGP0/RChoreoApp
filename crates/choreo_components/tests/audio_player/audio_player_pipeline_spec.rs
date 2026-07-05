@@ -1,7 +1,6 @@
 ﻿use std::fs;
 use std::rc::Rc;
 use std::sync::mpsc::channel;
-use std::time::SystemTime;
 
 use choreo_master_mobile_json::Color;
 use choreo_master_mobile_json::SceneId;
@@ -21,6 +20,7 @@ use choreo_components::global::GlobalStateActor;
 use choreo_components::global::SceneViewModel;
 use choreo_components::preferences::InMemoryPreferences;
 use choreo_components::preferences::Preferences;
+use tempfile::TempDir;
 
 macro_rules! check_eq {
     ($errors:expr, $left:expr, $right:expr) => {
@@ -77,7 +77,8 @@ fn build_pipeline_handles_open_and_close_commands() {
         haptic_feedback: None,
     });
 
-    let file_path = create_temp_audio_file_path();
+    let audio_file = create_temp_audio_file();
+    let file_path = audio_file.path().to_string_lossy().into_owned();
     let mut state = AudioPlayerState::default();
     let mut runtime = AudioPlayerRuntime::new(AudioPlayerBackend::Awedio);
 
@@ -118,7 +119,6 @@ fn build_pipeline_handles_open_and_close_commands() {
 
     assert_no_errors(errors);
 
-    let _ = fs::remove_file(file_path);
     let _ = link_tx;
 }
 
@@ -218,12 +218,23 @@ fn scene_view_model(scene_id: i32, name: &str, timestamp: Option<f64>) -> SceneV
     scene
 }
 
-fn create_temp_audio_file_path() -> String {
-    let unique = SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .expect("system time should be after unix epoch")
-        .as_nanos();
-    let path = std::env::temp_dir().join(format!("rchoreo-audio-pipeline-{unique}.mp3"));
+struct TempAudioFile {
+    _temp_dir: TempDir,
+    path: std::path::PathBuf,
+}
+
+impl TempAudioFile {
+    fn path(&self) -> &std::path::Path {
+        &self.path
+    }
+}
+
+fn create_temp_audio_file() -> TempAudioFile {
+    let temp_dir = tempfile::tempdir().expect("temp dir should be created");
+    let path = temp_dir.path().join("audio.mp3");
     fs::write(&path, b"audio-test").expect("temp audio file should be writable");
-    path.to_string_lossy().into_owned()
+    TempAudioFile {
+        _temp_dir: temp_dir,
+        path,
+    }
 }

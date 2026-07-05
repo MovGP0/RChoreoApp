@@ -54,3 +54,4 @@ objc = "0.2"
 [dev-dependencies]
 rspec = "1.0.0"
 serial_test = "3.4.0"
+tempfile = "3.22.0"

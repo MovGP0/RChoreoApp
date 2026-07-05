@@ -1,8 +1,6 @@
 use std::fs;
 use std::path::PathBuf;
 use std::rc::Rc;
-use std::time::SystemTime;
-use std::time::UNIX_EPOCH;
 
 use choreo_components::choreo_main::ChoreoMainBehaviorDependencies;
 use choreo_components::choreo_main::ChoreoMainRuntime;
@@ -18,6 +16,7 @@ use choreo_models::ChoreographyModel;
 use choreo_models::ChoreographyModelMapper;
 use choreo_models::SceneModel;
 use choreo_models::SettingsPreferenceKeys;
+use tempfile::TempDir;
 
 use crate::choreo_main::Report;
 
@@ -50,7 +49,7 @@ fn startup_open_choreo_behavior_spec() {
             "loads the remembered choreography file on startup when preferences point to an existing file",
             |_| {
                 let temp_file = write_choreo_file("Remembered choreo", "Remembered Intro");
-                let file_path = temp_file.to_string_lossy().into_owned();
+                let file_path = temp_file.path().to_string_lossy().into_owned();
                 let preferences: Rc<dyn Preferences> = Rc::new(InMemoryPreferences::new());
                 preferences.set_string(
                     SettingsPreferenceKeys::LAST_OPENED_CHOREO_FILE,
@@ -86,7 +85,6 @@ fn startup_open_choreo_behavior_spec() {
 
                 assert_no_errors(errors);
 
-                let _ = fs::remove_file(temp_file);
             },
         );
 
@@ -135,13 +133,14 @@ fn startup_open_choreo_behavior_spec() {
             "persists file backed choreography opens so startup can restore them later",
             |_| {
                 let temp_file = write_choreo_file("Persisted choreo", "Persisted Intro");
-                let file_path = temp_file.to_string_lossy().into_owned();
+                let file_path = temp_file.path().to_string_lossy().into_owned();
                 let file_name = temp_file
+                    .path()
                     .file_name()
                     .and_then(|value| value.to_str())
                     .expect("temp choreography file should have a file name")
                     .to_string();
-                let contents = fs::read_to_string(&temp_file)
+                let contents = fs::read_to_string(temp_file.path())
                     .expect("temp choreography file should be readable");
                 let preferences: Rc<dyn Preferences> = Rc::new(InMemoryPreferences::new());
 
@@ -163,8 +162,6 @@ fn startup_open_choreo_behavior_spec() {
                     preferences.get_string(SettingsPreferenceKeys::LAST_OPENED_CHOREO_FILE, ""),
                     file_path
                 );
-
-                let _ = fs::remove_file(temp_file);
             },
         );
     });
@@ -173,11 +170,26 @@ fn startup_open_choreo_behavior_spec() {
     assert!(report.is_success());
 }
 
-fn write_choreo_file(name: &str, scene_name: &str) -> PathBuf {
-    let path = unique_temp_file("choreo");
+struct TempFile {
+    _temp_dir: TempDir,
+    path: PathBuf,
+}
+
+impl TempFile {
+    fn path(&self) -> &std::path::Path {
+        &self.path
+    }
+}
+
+fn write_choreo_file(name: &str, scene_name: &str) -> TempFile {
+    let temp_dir = tempfile::tempdir().expect("temp dir should be created");
+    let path = temp_dir.path().join("startup.choreo");
     let contents = serialize_choreo(name, scene_name);
     fs::write(&path, contents).expect("temp choreography file should be written");
-    path
+    TempFile {
+        _temp_dir: temp_dir,
+        path,
+    }
 }
 
 fn serialize_choreo(name: &str, scene_name: &str) -> String {
@@ -202,11 +214,8 @@ fn serialize_choreo(name: &str, scene_name: &str) -> String {
 }
 
 fn unique_temp_file(extension: &str) -> PathBuf {
-    let nanos = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .expect("system time should be after unix epoch")
-        .as_nanos();
-    let mut path = std::env::temp_dir();
-    path.push(format!("rchoreo_startup_{nanos}.{extension}"));
-    path
+    tempfile::tempdir()
+        .expect("temp dir should be created")
+        .path()
+        .join(format!("missing.{extension}"))
 }
