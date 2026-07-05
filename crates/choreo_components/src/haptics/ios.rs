@@ -22,6 +22,8 @@ impl HapticFeedback for IosHapticFeedback {
 
     #[allow(unsafe_code)]
     fn perform_click(&self) {
+        // SAFETY: This module is compiled only for iOS. The selectors and object
+        // lifetime match UIImpactFeedbackGenerator's Objective-C API contract.
         unsafe {
             let generator: *mut Object = msg_send![class!(UIImpactFeedbackGenerator), alloc];
             let generator: *mut Object = msg_send![generator, initWithStyle: 0];

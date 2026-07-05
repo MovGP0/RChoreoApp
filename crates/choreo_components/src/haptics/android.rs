@@ -17,9 +17,13 @@ impl AndroidHapticFeedback {
     #[allow(unsafe_code)]
     pub fn new() -> Self {
         let context = android_context();
+        // SAFETY: ndk_context exposes the process JavaVM pointer provided by the
+        // Android runtime. The app process owns that VM for the full process lifetime.
         let vm = unsafe { JavaVM::from_raw(context.vm() as *mut jni::sys::JavaVM) };
         let global_context = vm
             .attach_current_thread(|env| {
+                // SAFETY: ndk_context exposes the Android context object for this
+                // process. It is converted immediately into a GlobalRef tied to this VM.
                 let context_object =
                     unsafe { JObject::from_raw(env, context.context() as jobject) };
                 env.new_global_ref(context_object)
