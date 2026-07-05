@@ -1,4 +1,6 @@
 #[cfg(feature = "otel")]
+use opentelemetry::trace::TraceContextExt;
+#[cfg(feature = "otel")]
 use std::sync::atomic::AtomicBool;
 #[cfg(feature = "otel")]
 use std::sync::atomic::Ordering;
@@ -11,50 +13,58 @@ pub struct TraceContext {
 
 pub struct SpanGuard {
     #[cfg(feature = "otel")]
-    span: Option<opentelemetry::global::BoxedSpan>,
+    context: Option<opentelemetry::Context>,
+    #[cfg(feature = "otel")]
+    _context_guard: Option<opentelemetry::ContextGuard>,
 }
 
 #[cfg(feature = "otel")]
 static S_TRACING_ENABLED: AtomicBool = AtomicBool::new(false);
 
 impl SpanGuard {
+    #[must_use]
+    pub const fn empty() -> Self {
+        Self {
+            #[cfg(feature = "otel")]
+            context: None,
+            #[cfg(feature = "otel")]
+            _context_guard: None,
+        }
+    }
+
     pub fn set_string_attribute(&mut self, _key: &'static str, _value: String) {
         #[cfg(feature = "otel")]
-        if let Some(span) = self.span.as_mut() {
+        if let Some(context) = self.context.as_ref() {
             use opentelemetry::KeyValue;
-            use opentelemetry::trace::Span;
 
-            span.set_attribute(KeyValue::new(_key, _value));
+            context.span().set_attribute(KeyValue::new(_key, _value));
         }
     }
 
     pub fn set_bool_attribute(&mut self, _key: &'static str, _value: bool) {
         #[cfg(feature = "otel")]
-        if let Some(span) = self.span.as_mut() {
+        if let Some(context) = self.context.as_ref() {
             use opentelemetry::KeyValue;
-            use opentelemetry::trace::Span;
 
-            span.set_attribute(KeyValue::new(_key, _value));
+            context.span().set_attribute(KeyValue::new(_key, _value));
         }
     }
 
     pub fn set_f64_attribute(&mut self, _key: &'static str, _value: f64) {
         #[cfg(feature = "otel")]
-        if let Some(span) = self.span.as_mut() {
+        if let Some(context) = self.context.as_ref() {
             use opentelemetry::KeyValue;
-            use opentelemetry::trace::Span;
 
-            span.set_attribute(KeyValue::new(_key, _value));
+            context.span().set_attribute(KeyValue::new(_key, _value));
         }
     }
 
     pub fn set_i64_attribute(&mut self, _key: &'static str, _value: i64) {
         #[cfg(feature = "otel")]
-        if let Some(span) = self.span.as_mut() {
+        if let Some(context) = self.context.as_ref() {
             use opentelemetry::KeyValue;
-            use opentelemetry::trace::Span;
 
-            span.set_attribute(KeyValue::new(_key, _value));
+            context.span().set_attribute(KeyValue::new(_key, _value));
         }
     }
 }
@@ -62,10 +72,8 @@ impl SpanGuard {
 impl Drop for SpanGuard {
     fn drop(&mut self) {
         #[cfg(feature = "otel")]
-        if let Some(span) = self.span.as_mut() {
-            use opentelemetry::trace::Span;
-
-            span.end();
+        if let Some(context) = self.context.as_ref() {
+            context.span().end();
         }
     }
 }
@@ -96,12 +104,31 @@ pub fn start_button_action_span(source: &'static str, action_type: String) -> Sp
 }
 
 #[cfg(feature = "otel")]
+pub fn current_trace_context() -> Option<TraceContext> {
+    if !is_tracing_enabled() {
+        return None;
+    }
+
+    let context = opentelemetry::Context::current();
+    let span_context = context.span().span_context().clone();
+    span_context.is_valid().then(|| TraceContext {
+        trace_id_hex: Some(span_context.trace_id().to_string()),
+        span_id_hex: Some(span_context.span_id().to_string()),
+    })
+}
+
+#[cfg(not(feature = "otel"))]
+pub fn current_trace_context() -> Option<TraceContext> {
+    None
+}
+
+#[cfg(feature = "otel")]
 pub fn start_internal_span(name: &'static str, trace_context: Option<&TraceContext>) -> SpanGuard {
     use opentelemetry::global;
-    use opentelemetry::trace::{SpanKind, Tracer};
+    use opentelemetry::trace::{SpanKind, TraceContextExt, Tracer};
 
     if !is_tracing_enabled() {
-        return SpanGuard { span: None };
+        return SpanGuard::empty();
     }
 
     let tracer = global::tracer("choreo_components");
@@ -117,7 +144,13 @@ pub fn start_internal_span(name: &'static str, trace_context: Option<&TraceConte
             .start(&tracer)
     };
 
-    SpanGuard { span: Some(span) }
+    let context = opentelemetry::Context::current_with_span(span);
+    let context_guard = context.clone().attach();
+
+    SpanGuard {
+        context: Some(context),
+        _context_guard: Some(context_guard),
+    }
 }
 
 #[cfg(feature = "otel")]
@@ -146,5 +179,5 @@ pub fn start_internal_span(
     _name: &'static str,
     _trace_context: Option<&TraceContext>,
 ) -> SpanGuard {
-    SpanGuard {}
+    SpanGuard::empty()
 }

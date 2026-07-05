@@ -14,6 +14,9 @@ use crate::audio_player::state::AudioPlayerScene;
 use crate::audio_player::types::AudioPlayerSample;
 use crate::choreography_settings::actions::ChoreographySettingsAction;
 use crate::choreography_settings::state::SelectedSceneState;
+use crate::observability::SpanGuard;
+use crate::observability::current_trace_context;
+use crate::observability::start_internal_span;
 use crate::scenes::state::parse_timestamp_seconds;
 use crate::settings::actions::SettingsAction;
 
@@ -43,18 +46,48 @@ pub(crate) fn consume_outgoing_commands(
     let open_svg_commands = state.outgoing_open_svg_commands.clone();
 
     for request in choreo_requests {
+        let mut span = start_command_route_span("choreo.main.route_open_choreo_request");
+        span.set_bool_attribute(
+            "choreo.command.has_contents",
+            !request.contents.trim().is_empty(),
+        );
+        span.set_bool_attribute(
+            "choreo.command.has_file_path",
+            request
+                .file_path
+                .as_ref()
+                .is_some_and(|path| !path.trim().is_empty()),
+        );
         route_open_choreo_request(state, request, handlers, behaviors, audio_runtime);
     }
 
     for request in audio_requests {
+        let mut span = start_command_route_span_with_trace_context(
+            "choreo.main.route_open_audio_request",
+            request.trace_context.as_ref(),
+        );
+        span.set_bool_attribute(
+            "choreo.command.has_file_path",
+            !request.file_path.trim().is_empty(),
+        );
         route_open_audio_request(state, audio_runtime, request, handlers, behaviors, true);
     }
 
     for request in save_requests {
+        let mut span = start_command_route_span("choreo.main.apply_save_choreo_request");
+        span.set_bool_attribute(
+            "choreo.command.has_file_path",
+            !request.file_path.trim().is_empty(),
+        );
         apply_save_choreo_request(state, request.file_path.as_str());
     }
 
     for command in open_svg_commands {
+        let mut span = start_command_route_span("choreo.main.route_open_svg_command");
+        span.set_bool_attribute(
+            "choreo.command.has_file_path",
+            !command.file_path.trim().is_empty(),
+        );
         route_open_svg_command(command, state, handlers, behaviors);
     }
 
@@ -68,6 +101,7 @@ fn route_open_choreo_request(
     behaviors: &ChoreoMainBehaviors,
     audio_runtime: &mut AudioPlayerRuntime,
 ) {
+    let mut span = start_command_route_span("choreo.main.resolve_open_choreo_request");
     let resolved_request = if request.contents.trim().is_empty() {
         handlers
             .pick_choreo_file
@@ -78,8 +112,10 @@ fn route_open_choreo_request(
     };
 
     let Some(resolved_request) = resolved_request else {
+        span.set_bool_attribute("choreo.success", false);
         return;
     };
+    span.set_bool_attribute("choreo.success", true);
 
     if let Some(request_open_choreo) = handlers.request_open_choreo.as_ref() {
         request_open_choreo(resolved_request.clone());
@@ -104,7 +140,9 @@ fn apply_open_choreo_request(
     behaviors: &ChoreoMainBehaviors,
     audio_runtime: &mut AudioPlayerRuntime,
 ) -> bool {
+    let mut span = start_command_route_span("choreo.main.apply_open_choreo_request");
     let Ok(json_model) = import(&request.contents) else {
+        span.set_bool_attribute("choreo.success", false);
         return false;
     };
 
@@ -115,7 +153,7 @@ fn apply_open_choreo_request(
         resolve_audio_request(&choreography, request.file_path.as_deref()).map(|file_path| {
             OpenAudioRequested {
                 file_path,
-                trace_context: None,
+                trace_context: current_trace_context(),
             }
         });
 
@@ -159,6 +197,7 @@ fn apply_open_choreo_request(
         );
     }
 
+    span.set_bool_attribute("choreo.success", true);
     true
 }
 
@@ -168,8 +207,10 @@ fn route_open_svg_command(
     handlers: &MainPageActionHandlers,
     behaviors: &ChoreoMainBehaviors,
 ) {
+    let mut span = start_command_route_span("choreo.main.resolve_open_svg_command");
     if command.file_path.trim().is_empty() {
         if let Some(request_open_image) = handlers.request_open_image.as_ref() {
+            span.set_bool_attribute("choreo.success", false);
             request_open_image(command.file_path);
             return;
         }
@@ -179,6 +220,7 @@ fn route_open_svg_command(
         {
             route_open_svg_command(OpenSvgFileCommand { file_path }, state, handlers, behaviors);
         }
+        span.set_bool_attribute("choreo.success", false);
         return;
     }
 
@@ -187,6 +229,7 @@ fn route_open_svg_command(
     apply_action_behaviors(state, &action, behaviors);
 
     if let Some(request_open_image) = handlers.request_open_image.as_ref() {
+        span.set_bool_attribute("choreo.success", true);
         request_open_image(command.file_path);
         return;
     }
@@ -194,6 +237,7 @@ fn route_open_svg_command(
     if let Some(pick_image_path) = handlers.pick_image_path.as_ref() {
         let _ = pick_image_path();
     }
+    span.set_bool_attribute("choreo.success", true);
 }
 
 pub(crate) fn apply_action_behaviors(
@@ -201,6 +245,8 @@ pub(crate) fn apply_action_behaviors(
     action: &ChoreoMainAction,
     behaviors: &ChoreoMainBehaviors,
 ) {
+    let mut span = start_command_route_span("choreo.main.apply_action_behaviors");
+    span.set_string_attribute("choreo.action.type", action.trace_action_type());
     match action {
         ChoreoMainAction::Initialize => {
             if let Some(behavior) = behaviors.open_choreo_file.as_ref() {
@@ -229,6 +275,7 @@ pub(crate) fn apply_action_behaviors(
         }
         _ => {}
     }
+    span.set_bool_attribute("choreo.success", true);
 }
 
 fn route_open_audio_request(
@@ -239,6 +286,18 @@ fn route_open_audio_request(
     behaviors: &ChoreoMainBehaviors,
     allow_picker_fallback: bool,
 ) {
+    let mut request = request;
+    if request.trace_context.is_none() {
+        request.trace_context = current_trace_context();
+    }
+    let mut span = start_command_route_span_with_trace_context(
+        "choreo.main.resolve_open_audio_request",
+        request.trace_context.as_ref(),
+    );
+    span.set_bool_attribute(
+        "choreo.command.has_file_path",
+        !request.file_path.trim().is_empty(),
+    );
     if !request.file_path.trim().is_empty() {
         if let Some(behavior) = behaviors.open_audio.as_ref() {
             behavior.apply(request.clone());
@@ -248,12 +307,14 @@ fn route_open_audio_request(
             request_open_audio(request);
         }
         reduce(state, ChoreoMainAction::OpenAudioPanel);
+        span.set_bool_attribute("choreo.success", true);
         return;
     }
 
     if let Some(request_open_audio) = handlers.request_open_audio.as_ref() {
         request_open_audio(request);
         reduce(state, ChoreoMainAction::OpenAudioPanel);
+        span.set_bool_attribute("choreo.success", true);
         return;
     }
 
@@ -272,7 +333,10 @@ fn route_open_audio_request(
             behaviors,
             false,
         );
+        span.set_bool_attribute("choreo.success", true);
+        return;
     }
+    span.set_bool_attribute("choreo.success", false);
 }
 
 fn apply_open_audio_request(
@@ -280,11 +344,14 @@ fn apply_open_audio_request(
     audio_runtime: &mut AudioPlayerRuntime,
     file_path: &str,
 ) {
+    let mut span = start_command_route_span("choreo.main.apply_open_audio_request");
     if file_path.trim().is_empty() {
+        span.set_bool_attribute("choreo.success", false);
         return;
     }
 
     let file_exists = Path::new(file_path).is_file();
+    span.set_bool_attribute("choreo.file.exists", file_exists);
     audio_runtime.set_backend(state.settings_state.audio_player_backend);
     if file_exists {
         audio_runtime.open_file(file_path.to_string());
@@ -303,6 +370,7 @@ fn apply_open_audio_request(
     if file_exists && let Some(sample) = audio_runtime.sample() {
         crate::audio_player::runtime::apply_player_sample(&mut state.audio_player_state, sample);
     }
+    span.set_bool_attribute("choreo.success", true);
 }
 
 pub(crate) fn apply_audio_action_side_effects(
@@ -310,6 +378,8 @@ pub(crate) fn apply_audio_action_side_effects(
     audio_runtime: &mut AudioPlayerRuntime,
     action: &ChoreoMainAction,
 ) {
+    let mut span = start_command_route_span("choreo.main.audio_side_effects");
+    span.set_string_attribute("choreo.action.type", action.trace_action_type());
     match action {
         ChoreoMainAction::SettingsAction(SettingsAction::UpdateAudioPlayerBackend { backend }) => {
             switch_audio_backend(state, audio_runtime, *backend);
@@ -342,6 +412,7 @@ pub(crate) fn apply_audio_action_side_effects(
         }
         _ => {}
     }
+    span.set_bool_attribute("choreo.success", true);
 }
 
 fn switch_audio_backend(
@@ -349,20 +420,25 @@ fn switch_audio_backend(
     audio_runtime: &mut AudioPlayerRuntime,
     backend: crate::audio_player::AudioPlayerBackend,
 ) {
+    let mut span = start_command_route_span("choreo.main.switch_audio_backend");
     let backend = backend.normalize_for_current_target();
     if audio_runtime.backend() == backend {
+        span.set_bool_attribute("choreo.audio.backend_changed", false);
         return;
     }
+    span.set_bool_attribute("choreo.audio.backend_changed", true);
 
     let had_player = audio_runtime.has_player();
     let previous_sample = audio_runtime.sample();
     audio_runtime.set_backend(backend);
 
     if !had_player {
+        span.set_bool_attribute("choreo.success", true);
         return;
     }
 
     let Some(file_path) = state.audio_player_state.last_opened_audio_file_path.clone() else {
+        span.set_bool_attribute("choreo.success", false);
         return;
     };
 
@@ -372,6 +448,7 @@ fn switch_audio_backend(
     if let Some(sample) = audio_runtime.sample() {
         apply_player_sample(&mut state.audio_player_state, sample);
     }
+    span.set_bool_attribute("choreo.success", true);
 }
 
 fn restore_audio_player_sample(
@@ -491,12 +568,15 @@ fn resolve_audio_request(
 }
 
 fn apply_save_choreo_request(state: &mut ChoreoMainState, file_path: &str) {
+    let mut span = start_command_route_span("choreo.main.save_choreo_file");
     if file_path.trim().is_empty() {
+        span.set_bool_attribute("choreo.success", false);
         return;
     }
 
     let path = Path::new(file_path);
     if !path.exists() {
+        span.set_bool_attribute("choreo.success", false);
         return;
     }
 
@@ -505,6 +585,7 @@ fn apply_save_choreo_request(state: &mut ChoreoMainState, file_path: &str) {
     let mapper = ChoreographyModelMapper;
     let json_model = mapper.map_to_json(&choreography);
     if export_to_file(path, &json_model).is_err() {
+        span.set_bool_attribute("choreo.success", false);
         return;
     }
 
@@ -512,10 +593,30 @@ fn apply_save_choreo_request(state: &mut ChoreoMainState, file_path: &str) {
         .choreography_settings_state
         .choreography
         .last_save_date = choreography.last_save_date;
+    span.set_bool_attribute("choreo.success", true);
 }
 
 pub(crate) fn enqueue_open_audio_request(state: &mut ChoreoMainState, request: OpenAudioRequested) {
     open_audio_behavior::request_open_audio(state, request);
+}
+
+fn start_command_route_span(name: &'static str) -> SpanGuard {
+    start_command_route_span_with_trace_context(name, None)
+}
+
+fn start_command_route_span_with_trace_context(
+    name: &'static str,
+    trace_context: Option<&crate::observability::TraceContext>,
+) -> SpanGuard {
+    if current_trace_context().is_some() {
+        return start_internal_span(name, None);
+    }
+
+    if trace_context.is_some() {
+        return start_internal_span(name, trace_context);
+    }
+
+    SpanGuard::empty()
 }
 
 #[cfg(test)]

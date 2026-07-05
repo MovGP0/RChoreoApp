@@ -19,7 +19,9 @@ use super::runtime::enqueue_open_audio_request;
 use super::runtime::poll_audio_runtime;
 use super::state::ChoreoMainState;
 use crate::audio_player::runtime::AudioPlayerRuntime;
+use crate::observability::SpanGuard;
 use crate::observability::start_button_action_span;
+use crate::observability::start_internal_span;
 
 #[derive(Clone, Default)]
 pub struct MainPageActionHandlers {
@@ -65,18 +67,31 @@ impl MainPageBinding {
         let _span = action.starts_user_trace_span().then(|| {
             start_button_action_span(action.trace_source_component(), action.trace_action_type())
         });
+        let action = action.with_trace_context_from_current_span();
         let mut state = self.state.borrow_mut();
         let mut audio_runtime = self.audio_runtime.borrow_mut();
-        reduce_with_behaviors(&mut state, action.clone());
-        apply_action_behaviors(&mut state, &action, &self.behaviors);
-        apply_audio_action_side_effects(&mut state, &mut audio_runtime, &action);
+        {
+            let _span = start_choreo_main_step_span("choreo.main.reduce", &action);
+            reduce_with_behaviors(&mut state, action.clone());
+        }
+        {
+            let _span = start_choreo_main_step_span("choreo.main.apply_behaviors", &action);
+            apply_action_behaviors(&mut state, &action, &self.behaviors);
+        }
+        {
+            let _span = start_choreo_main_step_span("choreo.main.audio_side_effects", &action);
+            apply_audio_action_side_effects(&mut state, &mut audio_runtime, &action);
+        }
 
-        consume_outgoing_commands(
-            &mut state,
-            &self.action_handlers,
-            &self.behaviors,
-            &mut audio_runtime,
-        );
+        {
+            let _span = start_choreo_main_step_span("choreo.main.consume_outgoing", &action);
+            consume_outgoing_commands(
+                &mut state,
+                &self.action_handlers,
+                &self.behaviors,
+                &mut audio_runtime,
+            );
+        }
     }
 
     #[must_use]
@@ -193,4 +208,18 @@ impl MainPageBinding {
     pub fn state(&self) -> Rc<RefCell<ChoreoMainState>> {
         Rc::clone(&self.state)
     }
+}
+
+fn start_choreo_main_step_span(name: &'static str, action: &ChoreoMainAction) -> SpanGuard {
+    if !action.starts_user_trace_span() {
+        return SpanGuard::empty();
+    }
+
+    let mut span = start_internal_span(name, None);
+    span.set_string_attribute("choreo.action.type", action.trace_action_type());
+    span.set_string_attribute(
+        "choreo.ui.source",
+        action.trace_source_component().to_string(),
+    );
+    span
 }

@@ -91,6 +91,19 @@ pub enum ChoreoMainAction {
 
 impl ChoreoMainAction {
     #[must_use]
+    pub fn with_trace_context_from_current_span(self) -> Self {
+        match self {
+            Self::RequestOpenAudio(mut request) => {
+                if request.trace_context.is_none() {
+                    request.trace_context = crate::observability::current_trace_context();
+                }
+                Self::RequestOpenAudio(request)
+            }
+            _ => self,
+        }
+    }
+
+    #[must_use]
     pub const fn starts_user_trace_span(&self) -> bool {
         match self {
             Self::ToggleNav
@@ -197,9 +210,11 @@ fn trace_variant_name(action: &impl Debug) -> String {
 mod tests {
     use crate::audio_player::actions::AudioPlayerAction;
     use crate::floor::actions::FloorAction;
+    use crate::observability::TraceContext;
     use crate::settings::actions::SettingsAction;
 
     use super::ChoreoMainAction;
+    use super::OpenAudioRequested;
 
     #[test]
     fn trace_action_type_uses_nested_component_name() {
@@ -238,5 +253,24 @@ mod tests {
         });
 
         assert!(action.starts_user_trace_span());
+    }
+
+    #[test]
+    fn open_audio_request_keeps_existing_trace_context() {
+        let trace_context = TraceContext {
+            trace_id_hex: Some("11111111111111111111111111111111".to_string()),
+            span_id_hex: Some("2222222222222222".to_string()),
+        };
+        let action = ChoreoMainAction::RequestOpenAudio(OpenAudioRequested {
+            file_path: "song.wav".to_string(),
+            trace_context: Some(trace_context.clone()),
+        });
+        let ChoreoMainAction::RequestOpenAudio(request) =
+            action.with_trace_context_from_current_span()
+        else {
+            panic!("expected open audio request");
+        };
+
+        assert_eq!(request.trace_context, Some(trace_context));
     }
 }
