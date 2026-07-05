@@ -3,6 +3,7 @@ use super::choreography_with_scenes;
 use super::create_state;
 use super::reducer::reduce;
 use super::scene_model;
+use choreo_master_mobile_json::SceneId;
 
 macro_rules! check_eq {
     ($errors:expr, $left:expr, $right:expr) => {
@@ -48,13 +49,13 @@ fn insert_scene_after_selected_and_select_new_scene() {
     let mut errors = Vec::new();
 
     check_eq!(errors, state.scenes.len(), 3);
-    check_eq!(errors, state.scenes[0].scene_id.0, 1);
+    check_eq!(errors, state.scenes[0].scene_id, SceneId(1));
     check_eq!(errors, state.scenes[1].name, "New Scene");
-    check_eq!(errors, state.scenes[2].scene_id.0, 2);
+    check_eq!(errors, state.scenes[2].scene_id, SceneId(2));
     check_eq!(
         errors,
-        state.selected_scene.as_ref().map(|scene| scene.scene_id.0),
-        Some(state.scenes[1].scene_id.0)
+        state.selected_scene.as_ref().map(|scene| scene.scene_id),
+        Some(state.scenes[1].scene_id)
     );
     check_eq!(errors, state.choreography.scenes.len(), 3);
 

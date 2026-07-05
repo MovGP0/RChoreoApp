@@ -121,9 +121,11 @@ pub fn build_scene_name(scenes: &[SceneItemState]) -> String {
 }
 
 pub fn next_scene_id(scenes: &[SceneItemState]) -> SceneId {
-    let mut next: i64 = 0;
+    let mut next = SceneId::default();
     for scene in scenes {
-        next = next.max(scene.scene_id.0 as i64);
+        if scene.scene_id.value() > next.value() {
+            next = scene.scene_id;
+        }
     }
-    SceneId(next.saturating_add(1) as i32)
+    next.next()
 }

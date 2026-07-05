@@ -509,7 +509,7 @@ fn sync_main_state_from_dancers(state: &mut ChoreoMainState) {
         .collect::<Vec<_>>();
     let dancer_lookup = dancers
         .iter()
-        .map(|dancer| (dancer.dancer_id.0, dancer.clone()))
+        .map(|dancer| (dancer.dancer_id, dancer.clone()))
         .collect::<HashMap<_, _>>();
     let choreography = &mut state.choreography_settings_state.choreography;
 
@@ -677,9 +677,12 @@ fn map_selected_positions_from_scene(
         .collect()
 }
 
-fn update_scene_model_dancers(scene: &mut SceneModel, dancers: &HashMap<i32, Rc<DancerModel>>) {
+fn update_scene_model_dancers(
+    scene: &mut SceneModel,
+    dancers: &HashMap<DancerId, Rc<DancerModel>>,
+) {
     scene.positions.retain_mut(|position| {
-        let Some(dancer_id) = position.dancer.as_ref().map(|dancer| dancer.dancer_id.0) else {
+        let Some(dancer_id) = position.dancer.as_ref().map(|dancer| dancer.dancer_id) else {
             return true;
         };
 
@@ -982,7 +985,7 @@ fn make_selected_scene_state(
 }
 
 fn synthetic_scene_id(index: usize) -> SceneId {
-    SceneId(index as i32 + 1)
+    SceneId::from_zero_based_index(index)
 }
 
 fn parse_scene_timestamp(value: Option<&str>) -> Option<f64> {

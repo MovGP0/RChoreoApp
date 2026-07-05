@@ -69,7 +69,7 @@ pub fn scene_pane_state(state: &ChoreoMainState) -> ScenesState {
             .iter()
             .enumerate()
             .map(|(index, scene)| SceneItemState {
-                scene_id: SceneId(index as i32 + 1),
+                scene_id: SceneId::from_zero_based_index(index),
                 name: scene.name.clone(),
                 text: String::new(),
                 fixed_positions: false,
