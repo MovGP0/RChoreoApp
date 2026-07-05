@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use super::{Color, Position, SceneId};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(default)]
 pub struct Scene {
     #[serde(skip)]
     pub scene_id: SceneId,

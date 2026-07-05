@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use super::Dancer;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(default)]
 pub struct Position {
     #[serde(rename = "Dancer", skip_serializing, skip_deserializing)]
     pub dancer: Option<Dancer>,

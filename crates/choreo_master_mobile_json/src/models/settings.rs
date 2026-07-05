@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use super::{Color, FrontPosition};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
 pub struct Settings {
     #[serde(rename = "AnimationMilliseconds")]
     pub animation_milliseconds: i32,

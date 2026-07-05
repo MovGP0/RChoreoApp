@@ -6,6 +6,7 @@ use crate::clock::SystemClock;
 use super::{Dancer, Floor, Role, Scene, Settings};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
 pub struct Choreography {
     #[serde(rename = "_Comment")]
     pub comment: Option<String>,
