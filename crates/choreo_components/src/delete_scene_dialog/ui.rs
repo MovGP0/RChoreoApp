@@ -24,6 +24,18 @@ pub enum DeleteSceneDialogAction {
     Cancel,
 }
 
+impl DeleteSceneDialogAction {
+    #[must_use]
+    pub const fn starts_user_trace_span(self) -> bool {
+        true
+    }
+
+    #[must_use]
+    pub const fn trace_source_component(self) -> &'static str {
+        "delete_scene_dialog"
+    }
+}
+
 #[must_use]
 pub fn build_delete_scene_dialog_view_model(
     selected_scene: &SceneItemState,
@@ -90,4 +102,23 @@ pub fn draw_delete_scene_dialog(
     });
 
     action
+}
+
+#[cfg(test)]
+mod tests {
+    use super::DeleteSceneDialogAction;
+
+    #[test]
+    fn confirm_delete_starts_user_trace_span() {
+        let action = DeleteSceneDialogAction::ConfirmDelete;
+
+        assert!(action.starts_user_trace_span());
+    }
+
+    #[test]
+    fn cancel_starts_user_trace_span() {
+        let action = DeleteSceneDialogAction::Cancel;
+
+        assert!(action.starts_user_trace_span());
+    }
 }

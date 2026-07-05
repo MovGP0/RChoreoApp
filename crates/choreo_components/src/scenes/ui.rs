@@ -128,7 +128,14 @@ pub fn draw(ui: &mut Ui, state: &ScenesState) -> Vec<ScenesAction> {
                                     if scene_list_item::draw(ui, scene, state.show_timestamps)
                                         .clicked()
                                     {
+                                        let trace_metadata =
+                                            scene_list_item::row_click_trace_metadata();
                                         actions.push(ScenesAction::SelectScene { index });
+                                        debug_assert_eq!(
+                                            trace_metadata.source_component,
+                                            ScenesAction::SelectScene { index }
+                                                .trace_source_component()
+                                        );
                                     }
                                 }
                             });
@@ -139,10 +146,12 @@ pub fn draw(ui: &mut Ui, state: &ScenesState) -> Vec<ScenesAction> {
 
     if let Some(dialog_scene) = delete_scene_dialog_scene(state) {
         match draw_delete_scene_dialog(ui, dialog_scene, DEFAULT_LOCALE) {
-            Some(DeleteSceneDialogAction::Cancel) => {
+            Some(action @ DeleteSceneDialogAction::Cancel) => {
+                let _ = action.trace_source_component();
                 actions.push(ScenesAction::CancelDeleteSceneDialog);
             }
-            Some(DeleteSceneDialogAction::ConfirmDelete) => {
+            Some(action @ DeleteSceneDialogAction::ConfirmDelete) => {
+                let _ = action.trace_source_component();
                 actions.push(ScenesAction::ConfirmDeleteSceneDialog);
             }
             None => {}

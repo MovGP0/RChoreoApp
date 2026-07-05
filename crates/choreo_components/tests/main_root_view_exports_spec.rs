@@ -100,5 +100,5 @@ fn main_root_action_preserves_child_trace_source() {
     let action =
         MainRootAction::SettingsAction(SettingsAction::UpdateUseSystemTheme { enabled: true });
 
-    assert_eq!(action.trace_source_component(), "settings");
+    assert_eq!(action.trace_source_component(), "settings.theme");
 }

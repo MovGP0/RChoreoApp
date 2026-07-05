@@ -19,6 +19,20 @@ use crate::time::format_seconds;
 
 const SCENE_ROW_SWATCH_CORNER_RADIUS_PX: u8 = 4;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SceneListItemTraceMetadata {
+    pub source_component: &'static str,
+    pub action_type: &'static str,
+}
+
+#[must_use]
+pub const fn row_click_trace_metadata() -> SceneListItemTraceMetadata {
+    SceneListItemTraceMetadata {
+        source_component: "scenes.list",
+        action_type: "scenes.SelectScene",
+    }
+}
+
 #[must_use]
 pub const fn title_role() -> TypographyRole {
     TypographyRole::BodyMedium
@@ -119,4 +133,16 @@ pub fn draw(ui: &mut Ui, scene: &SceneItemState, show_timestamps: bool) -> Respo
     }
 
     response
+}
+
+#[cfg(test)]
+mod tests {
+    use super::row_click_trace_metadata;
+
+    #[test]
+    fn row_click_metadata_reports_scene_list_source() {
+        let metadata = row_click_trace_metadata();
+
+        assert_eq!(metadata.source_component, "scenes.list");
+    }
 }

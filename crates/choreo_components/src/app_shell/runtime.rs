@@ -169,7 +169,7 @@ mod tests {
 
         let metadata = DispatchTraceMetadata::ui_batch(&action, 3, 1);
 
-        assert_eq!(metadata.source, "settings");
+        assert_eq!(metadata.source, "settings.theme");
     }
 
     #[test]

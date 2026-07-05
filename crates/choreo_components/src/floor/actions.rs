@@ -160,4 +160,64 @@ impl FloorAction {
             | Self::InterpolateAudioPosition { .. } => false,
         }
     }
+
+    #[must_use]
+    pub const fn trace_source_component(&self) -> &'static str {
+        match self {
+            Self::PointerPressed { .. }
+            | Self::PointerPressedWithContext { .. }
+            | Self::PointerReleased { .. }
+            | Self::PointerReleasedWithContext { .. }
+            | Self::PointerMoved { .. }
+            | Self::PointerMovedWithContext { .. } => "floor.pointer",
+            Self::PointerWheelChanged { .. } | Self::PointerWheelChangedWithContext { .. } => {
+                "floor.wheel"
+            }
+            Self::Touch { .. } | Self::TouchWithContext { .. } => "floor.touch",
+            Self::SelectRectangle { .. }
+            | Self::MoveSelectedByDelta { .. }
+            | Self::RotateSelectedAroundCenter { .. }
+            | Self::SetPivotFromPoint { .. }
+            | Self::RotateSelectedAroundPivot { .. }
+            | Self::ScaleSelected { .. }
+            | Self::PlacePosition { .. }
+            | Self::ClearSelection => "floor.gesture",
+            Self::DrawFloor | Self::RedrawFloor => "floor.draw",
+            Self::ResetViewport | Self::SetZoom { .. } => "floor.viewport",
+            Self::Initialize
+            | Self::SetInteractionMode { .. }
+            | Self::SetPositions { .. }
+            | Self::SetLayout { .. }
+            | Self::SetAxisLabels { .. }
+            | Self::SetLegendEntries { .. }
+            | Self::SetPlacementRemaining { .. }
+            | Self::SetSvgOverlay { .. }
+            | Self::SetSnapToGrid { .. }
+            | Self::InterpolateAudioPosition { .. } => "floor",
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::FloorAction;
+    use super::Point;
+
+    #[test]
+    fn pointer_moved_does_not_start_user_trace_span() {
+        let action = FloorAction::PointerMoved {
+            point: Point::new(12.0, 24.0),
+        };
+
+        assert!(!action.starts_user_trace_span());
+    }
+
+    #[test]
+    fn pointer_pressed_reports_pointer_trace_source() {
+        let action = FloorAction::PointerPressed {
+            point: Point::new(12.0, 24.0),
+        };
+
+        assert_eq!(action.trace_source_component(), "floor.pointer");
+    }
 }

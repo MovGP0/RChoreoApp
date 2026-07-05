@@ -20,3 +20,27 @@ pub enum DancersPaneViewAction {
     AddDancer,
     DeleteDancer,
 }
+
+impl DancersPaneViewAction {
+    #[must_use]
+    pub const fn starts_user_trace_span(self) -> bool {
+        true
+    }
+
+    #[must_use]
+    pub const fn trace_source_component(self) -> &'static str {
+        "dancers.pane"
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::DancersPaneViewAction;
+
+    #[test]
+    fn add_dancer_starts_user_trace_span() {
+        let action = DancersPaneViewAction::AddDancer;
+
+        assert!(action.starts_user_trace_span());
+    }
+}

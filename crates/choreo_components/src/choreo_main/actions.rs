@@ -127,12 +127,12 @@ impl ChoreoMainAction {
             | Self::InsertScene { .. }
             | Self::DeleteSelectedScene
             | Self::SelectScene { .. }
-            | Self::LinkSelectedSceneToAudioPosition
-            | Self::AudioPlayerAction(_)
-            | Self::ChoreographySettingsAction(_)
-            | Self::SettingsAction(_)
-            | Self::DancersAction(_) => true,
+            | Self::LinkSelectedSceneToAudioPosition => true,
             Self::FloorAction(action) => action.starts_user_trace_span(),
+            Self::AudioPlayerAction(action) => action.starts_user_trace_span(),
+            Self::ChoreographySettingsAction(action) => action.starts_user_trace_span(),
+            Self::SettingsAction(action) => action.starts_user_trace_span(),
+            Self::DancersAction(action) => action.starts_user_trace_span(),
             Self::Initialize
             | Self::ApplyOpenSvgFile(_)
             | Self::RestoreLastOpenedSvg { .. }
@@ -160,20 +160,21 @@ impl ChoreoMainAction {
     #[must_use]
     pub const fn trace_source_component(&self) -> &'static str {
         match self {
-            Self::FloorAction(_) => "floor",
-            Self::AudioPlayerAction(_) | Self::OpenAudioPanel | Self::CloseAudioPanel => {
-                "audio_player"
-            }
-            Self::ChoreographySettingsAction(_) => "choreography_settings",
-            Self::SettingsAction(_) | Self::NavigateToSettings => "settings",
-            Self::DancersAction(_) | Self::NavigateToDancers => "dancers",
+            Self::FloorAction(action) => action.trace_source_component(),
+            Self::AudioPlayerAction(action) => action.trace_source_component(),
+            Self::ChoreographySettingsAction(action) => action.trace_source_component(),
+            Self::SettingsAction(action) => action.trace_source_component(),
+            Self::DancersAction(action) => action.trace_source_component(),
+            Self::OpenAudioPanel | Self::CloseAudioPanel => "audio_player",
+            Self::NavigateToSettings => "settings.navigation",
+            Self::NavigateToDancers => "dancers.navigation",
             Self::InsertScene { .. }
             | Self::DeleteSelectedScene
-            | Self::SelectScene { .. }
-            | Self::UpdateSceneSearchText(_)
             | Self::LinkSelectedSceneToAudioPosition
             | Self::RequestSaveChoreo
             | Self::SetScenes { .. } => "scenes",
+            Self::SelectScene { .. } => "scenes.list",
+            Self::UpdateSceneSearchText(_) => "scenes.search",
             Self::ToggleNav
             | Self::CloseNav
             | Self::OpenSettings
@@ -185,7 +186,7 @@ impl ChoreoMainAction {
             | Self::RequestOpenImage { .. }
             | Self::ApplyOpenSvgFile(_)
             | Self::RestoreLastOpenedSvg { .. }
-            | Self::ApplyInteractionMode { .. } => "main_page",
+            | Self::ApplyInteractionMode { .. } => "main_page.top_bar",
             Self::Initialize
             | Self::NavigateToMain
             | Self::ShowDialog { .. }
@@ -233,10 +234,10 @@ mod tests {
     }
 
     #[test]
-    fn trace_source_component_maps_scene_actions_to_scenes() {
+    fn trace_source_component_maps_scene_actions_to_scene_list() {
         let action = ChoreoMainAction::SelectScene { index: 4 };
 
-        assert_eq!(action.trace_source_component(), "scenes");
+        assert_eq!(action.trace_source_component(), "scenes.list");
     }
 
     #[test]
@@ -253,6 +254,39 @@ mod tests {
         });
 
         assert!(action.starts_user_trace_span());
+    }
+
+    #[test]
+    fn audio_preview_change_does_not_start_user_trace_span() {
+        let action =
+            ChoreoMainAction::AudioPlayerAction(AudioPlayerAction::PositionPreviewChanged {
+                position: 12.0,
+            });
+
+        assert!(!action.starts_user_trace_span());
+    }
+
+    #[test]
+    fn audio_link_action_preserves_nested_trace_source() {
+        let action = ChoreoMainAction::AudioPlayerAction(AudioPlayerAction::LinkSceneToPosition);
+
+        assert_eq!(action.trace_source_component(), "audio_player.transport");
+    }
+
+    #[test]
+    fn settings_color_action_preserves_nested_trace_source() {
+        let action = ChoreoMainAction::SettingsAction(SettingsAction::UpdatePrimaryColorHex {
+            value: "#11223344".to_string(),
+        });
+
+        assert_eq!(action.trace_source_component(), "settings.color");
+    }
+
+    #[test]
+    fn scene_row_selection_uses_list_trace_source() {
+        let action = ChoreoMainAction::SelectScene { index: 4 };
+
+        assert_eq!(action.trace_source_component(), "scenes.list");
     }
 
     #[test]

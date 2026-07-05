@@ -22,6 +22,21 @@ pub enum SliderWithTicksInteraction {
     DragCompleted { value: f64 },
 }
 
+impl SliderWithTicksInteraction {
+    #[must_use]
+    pub const fn starts_user_trace_span(&self) -> bool {
+        match self {
+            Self::DragStarted | Self::DragCompleted { .. } => true,
+            Self::ValueChanged { .. } => false,
+        }
+    }
+
+    #[must_use]
+    pub const fn trace_source_component(&self) -> &'static str {
+        "slider_with_ticks"
+    }
+}
+
 pub fn draw(ui: &mut Ui, state: SliderWithTicksUiState<'_>) -> Vec<SliderWithTicksInteraction> {
     let mut interactions = Vec::new();
     let span = state.maximum - state.minimum;
@@ -140,4 +155,26 @@ pub fn slider_value_change_is_dragging(
     is_currently_dragged: bool,
 ) -> bool {
     was_dragging || drag_started || is_currently_dragged
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SliderWithTicksInteraction;
+
+    #[test]
+    fn value_changed_does_not_start_user_trace_span() {
+        let interaction = SliderWithTicksInteraction::ValueChanged {
+            value: 1.0,
+            is_dragging: true,
+        };
+
+        assert!(!interaction.starts_user_trace_span());
+    }
+
+    #[test]
+    fn drag_completed_starts_user_trace_span() {
+        let interaction = SliderWithTicksInteraction::DragCompleted { value: 1.0 };
+
+        assert!(interaction.starts_user_trace_span());
+    }
 }
