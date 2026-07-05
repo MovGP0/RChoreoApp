@@ -1,3 +1,5 @@
+﻿#![allow(unreachable_pub)]
+
 use choreo_master_mobile_json::{export, import};
 
 #[test]

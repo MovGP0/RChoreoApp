@@ -4,6 +4,9 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+[lints]
+workspace = true
+
 [dependencies]
 choreo_master_mobile_json = { path = "../choreo_master_mobile_json" }
 crossbeam-channel = "0.5"

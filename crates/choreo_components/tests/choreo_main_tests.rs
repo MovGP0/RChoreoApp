@@ -1,3 +1,5 @@
+﻿#![allow(unreachable_pub)]
+
 pub use choreo_components::material;
 
 pub mod dialog_host {

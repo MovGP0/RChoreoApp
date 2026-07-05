@@ -1,3 +1,5 @@
+﻿#![allow(unreachable_pub)]
+
 use choreo_components::audio_player::state::AudioPlayerState;
 use choreo_components::choreo_main::actions::ChoreoMainAction;
 use choreo_components::choreo_main::state::ChoreoMainState;

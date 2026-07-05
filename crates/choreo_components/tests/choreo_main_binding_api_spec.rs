@@ -1,4 +1,6 @@
-﻿use std::cell::RefCell;
+﻿#![allow(unreachable_pub)]
+
+use std::cell::RefCell;
 use std::fs;
 use std::path::Path;
 use std::path::PathBuf;

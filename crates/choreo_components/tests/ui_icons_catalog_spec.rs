@@ -1,4 +1,6 @@
-﻿use choreo_components::material::icons;
+﻿#![allow(unreachable_pub)]
+
+use choreo_components::material::icons;
 use choreo_components::material::icons::UiIconKey;
 
 macro_rules! check_eq {

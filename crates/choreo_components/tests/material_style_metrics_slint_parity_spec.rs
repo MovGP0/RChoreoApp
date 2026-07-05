@@ -1,3 +1,5 @@
+﻿#![allow(unreachable_pub)]
+
 use choreo_components::material::styling::material_style_metrics::MATERIAL_STYLE_METRICS;
 use choreo_components::material::styling::material_style_metrics::material_style_metrics;
 

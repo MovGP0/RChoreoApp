@@ -1,3 +1,5 @@
+﻿#![allow(unreachable_pub)]
+
 use choreo_components::main_root_view;
 use choreo_components::main_root_view::AudioPlayerInfo;
 use choreo_components::main_root_view::AxisLabel;

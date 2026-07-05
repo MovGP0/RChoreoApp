@@ -1,3 +1,5 @@
+﻿#![allow(unreachable_pub)]
+
 use choreo_algorithms::hungarian::compute_mid_scene_assignment;
 use choreo_algorithms::min_cost_max_flow::solve_three_scene_assignment;
 use choreo_algorithms::{AlgorithmError, Vector2};

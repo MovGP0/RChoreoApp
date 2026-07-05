@@ -1,11 +1,3 @@
-#![deny(warnings)]
-#![deny(unsafe_code)]
-#![deny(rust_2018_idioms)]
-#![deny(unused_must_use)]
-#![deny(unreachable_pub)]
-#![deny(elided_lifetimes_in_paths)]
-#![deny(clippy::all)]
-
 #[cfg(all(feature = "otel", not(debug_assertions)))]
 compile_error!(
     "otel is only supported in debug builds; release builds must not include OTEL tracing"

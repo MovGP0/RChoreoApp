@@ -1,3 +1,5 @@
+﻿#![allow(unreachable_pub)]
+
 use choreo_components::audio_player::ui as audio_ui;
 use choreo_components::main_page::ui as main_page_ui;
 use choreo_components::material::styling::material_typography::TypographyRole;

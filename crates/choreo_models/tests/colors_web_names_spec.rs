@@ -1,4 +1,6 @@
-﻿use std::collections::HashSet;
+﻿#![allow(unreachable_pub)]
+
+use std::collections::HashSet;
 
 use choreo_models::Colors;
 

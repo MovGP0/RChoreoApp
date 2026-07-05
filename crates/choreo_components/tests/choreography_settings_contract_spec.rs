@@ -1,4 +1,6 @@
-﻿use choreo_components::choreography_settings::actions::ChoreographySettingsAction;
+﻿#![allow(unreachable_pub)]
+
+use choreo_components::choreography_settings::actions::ChoreographySettingsAction;
 use choreo_components::choreography_settings::actions::from_command;
 use choreo_components::choreography_settings::messages::ChoreographySettingsCommand;
 use choreo_components::choreography_settings::reducer::reduce;

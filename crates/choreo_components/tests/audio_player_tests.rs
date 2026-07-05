@@ -1,3 +1,5 @@
+﻿#![allow(unreachable_pub)]
+
 mod audio_player;
 pub use choreo_components::global;
 pub use choreo_components::material;

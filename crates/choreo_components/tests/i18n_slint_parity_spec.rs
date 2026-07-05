@@ -1,3 +1,5 @@
+﻿#![allow(unreachable_pub)]
+
 use choreo_components::i18n::slint_key_to_i18n_key;
 use choreo_components::i18n::t;
 use choreo_components::i18n::t_slint;

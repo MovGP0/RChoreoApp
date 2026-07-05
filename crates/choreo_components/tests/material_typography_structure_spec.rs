@@ -1,3 +1,5 @@
+﻿#![allow(unreachable_pub)]
+
 use choreo_components::material::styling::material_typography::FONT_WEIGHT_MEDIUM;
 use choreo_components::material::styling::material_typography::FONT_WEIGHT_REGULAR;
 use choreo_components::material::styling::material_typography::FONT_WEIGHT_SEMIBOLD;

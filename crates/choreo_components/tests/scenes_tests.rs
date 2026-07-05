@@ -1,3 +1,5 @@
+﻿#![allow(unreachable_pub)]
+
 #[path = "../src/delete_scene_dialog/mod.rs"]
 mod delete_scene_dialog;
 #[path = "../src/scene_list_item/mod.rs"]

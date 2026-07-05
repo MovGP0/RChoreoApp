@@ -1,4 +1,6 @@
-﻿use std::io;
+﻿#![allow(unreachable_pub)]
+
+use std::io;
 use std::sync::Arc;
 
 use choreo_components::choreo_main;

@@ -1,3 +1,5 @@
+﻿#![allow(unreachable_pub)]
+
 use choreo_master_mobile_json::{
     Choreography, Dancer, DancerId, Floor, FrontPosition, Position, Role, Scene, SceneId, Settings,
 };
