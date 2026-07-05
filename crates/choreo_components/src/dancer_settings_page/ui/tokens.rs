@@ -10,7 +10,7 @@ const FOOTER_PADDING_PX: f32 = 8.0;
 const DROPDOWN_HEIGHT_PX: f32 = 60.0;
 
 pub(super) const LIST_DRAWER_WIDTH_PX: f32 = 420.0;
-pub(super) const SWAP_DANCERS_DIALOG_ID: &str = "swap_dancers";
+pub(super) use crate::dancer_settings_page::SWAP_DANCERS_DIALOG_ID;
 
 #[must_use]
 pub const fn content_spacing_token() -> f32 {

@@ -236,16 +236,18 @@ fn build_grid_size_options() -> Vec<GridSizeOption> {
 fn format_decimal(value: f64) -> String {
     let rounded = round_to_two_decimals(value);
     let mut text = format!("{rounded:.2}");
-    if let Some(dot) = text.find('.') {
-        while text.ends_with('0') {
-            text.pop();
-        }
-        if text.ends_with('.') {
-            text.pop();
-        }
-        if text.len() == dot {
-            text.push('0');
-        }
+    let Some(dot) = text.find('.') else {
+        return text;
+    };
+
+    while text.ends_with('0') {
+        text.pop();
+    }
+    if text.ends_with('.') {
+        text.pop();
+    }
+    if text.len() == dot {
+        text.push('0');
     }
     text
 }

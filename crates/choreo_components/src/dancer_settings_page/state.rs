@@ -1,6 +1,7 @@
 use choreo_master_mobile_json::Color;
 use egui::Color32;
 
+use crate::dancer_settings_page::SWAP_DANCERS_DIALOG_ID;
 use crate::dancers::state::DancerState;
 use crate::dancers::state::DancersState;
 use crate::material::components::color_picker::state::ColorPickerState;
@@ -59,7 +60,7 @@ pub fn build_swap_dialog_view_model(
     state: &DancerSettingsPageState,
     locale: &str,
 ) -> Option<SwapDialogViewModel> {
-    if !state.is_dialog_open || state.dialog_content.as_deref() != Some("swap_dancers") {
+    if !state.is_dialog_open || state.dialog_content.as_deref() != Some(SWAP_DANCERS_DIALOG_ID) {
         return None;
     }
 
