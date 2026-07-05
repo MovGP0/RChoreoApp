@@ -6,6 +6,11 @@
 #![deny(elided_lifetimes_in_paths)]
 #![deny(clippy::all)]
 
+#[cfg(all(feature = "otel", not(debug_assertions)))]
+compile_error!(
+    "otel is only supported in debug builds; release builds must not include OTEL tracing"
+);
+
 pub mod app_shell;
 pub mod audio_player;
 pub mod behavior;

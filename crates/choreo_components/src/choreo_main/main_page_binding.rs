@@ -19,6 +19,7 @@ use super::runtime::enqueue_open_audio_request;
 use super::runtime::poll_audio_runtime;
 use super::state::ChoreoMainState;
 use crate::audio_player::runtime::AudioPlayerRuntime;
+use crate::observability::start_button_action_span;
 
 #[derive(Clone, Default)]
 pub struct MainPageActionHandlers {
@@ -61,6 +62,9 @@ impl MainPageBinding {
     }
 
     pub fn dispatch(&self, action: ChoreoMainAction) {
+        let _span = action.starts_user_trace_span().then(|| {
+            start_button_action_span(action.trace_source_component(), action.trace_action_type())
+        });
         let mut state = self.state.borrow_mut();
         let mut audio_runtime = self.audio_runtime.borrow_mut();
         reduce_with_behaviors(&mut state, action.clone());

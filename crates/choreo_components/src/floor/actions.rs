@@ -121,3 +121,43 @@ pub enum FloorAction {
         progress: f64,
     },
 }
+
+impl FloorAction {
+    #[must_use]
+    pub const fn starts_user_trace_span(&self) -> bool {
+        match self {
+            Self::SelectRectangle { .. }
+            | Self::MoveSelectedByDelta { .. }
+            | Self::RotateSelectedAroundCenter { .. }
+            | Self::SetPivotFromPoint { .. }
+            | Self::RotateSelectedAroundPivot { .. }
+            | Self::ScaleSelected { .. }
+            | Self::PlacePosition { .. }
+            | Self::ClearSelection
+            | Self::PointerPressed { .. }
+            | Self::PointerPressedWithContext { .. }
+            | Self::PointerReleased { .. }
+            | Self::PointerReleasedWithContext { .. }
+            | Self::PointerWheelChanged { .. }
+            | Self::PointerWheelChangedWithContext { .. }
+            | Self::Touch { .. }
+            | Self::TouchWithContext { .. } => true,
+            Self::Initialize
+            | Self::DrawFloor
+            | Self::RedrawFloor
+            | Self::SetInteractionMode { .. }
+            | Self::SetPositions { .. }
+            | Self::PointerMoved { .. }
+            | Self::PointerMovedWithContext { .. }
+            | Self::SetLayout { .. }
+            | Self::SetAxisLabels { .. }
+            | Self::SetLegendEntries { .. }
+            | Self::SetPlacementRemaining { .. }
+            | Self::SetSvgOverlay { .. }
+            | Self::ResetViewport
+            | Self::SetZoom { .. }
+            | Self::SetSnapToGrid { .. }
+            | Self::InterpolateAudioPosition { .. } => false,
+        }
+    }
+}

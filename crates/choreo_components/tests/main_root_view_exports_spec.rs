@@ -20,6 +20,7 @@ use choreo_components::main_root_view::SettingsInfo;
 use choreo_components::main_root_view::ShellHost;
 use choreo_components::main_root_view::Translations;
 use choreo_components::main_root_view::ZoomPanInfo;
+use choreo_components::settings::actions::SettingsAction;
 
 #[test]
 fn main_root_view_exports_spec() {
@@ -90,4 +91,12 @@ fn main_root_view_exports_spec() {
         "Assertion failures:\n{}",
         errors.join("\n")
     );
+}
+
+#[test]
+fn main_root_action_preserves_child_trace_source() {
+    let action =
+        MainRootAction::SettingsAction(SettingsAction::UpdateUseSystemTheme { enabled: true });
+
+    assert_eq!(action.trace_source_component(), "settings");
 }

@@ -5,50 +5,55 @@
 - Target only `apps/desktop` debug builds (`cfg(debug_assertions)`).
 - Keep release builds and non-desktop targets unchanged.
 - Enable OTLP export only when env vars are set.
-- Trace user-button initiated flows through commands/events/behaviors.
-- This document is planning only; no production code changes in this ticket.
+- Trace user-triggered UI actions so bug reports can be reconstructed from the
+  action timeline.
+- Do not start root spans for render-loop or projection-maintenance actions
+  such as floor drawing, layout updates, pointer move streams, or audio
+  interpolation.
+- OTEL remains debug-only and must not be included in release builds.
 
 ## Current Repository State
 
 - Logging is currently based on `log` + `env_logger` (for example in `crates/choreo_state_machine/src/machine.rs`).
 - Behavior activation and tracing gates already have centralized hooks in `crates/choreo_components/src/observability/mod.rs`.
+- `apps/desktop/src/observability.rs` initializes OTLP trace export for
+  `debug-otel` builds when OTEL endpoint environment variables are present.
+  It supports Aspire's OTLP/gRPC endpoint and OTLP/HTTP.
+- `crates/choreo_components/src/choreo_main/main_page_binding.rs` creates a
+  root span for each dispatched `ChoreoMainAction`.
 - UI actions fan out through `MainPageBinding` and the behavior pipeline in `crates/choreo_components/src/choreo_main/`.
 - Workspace already separates app targets (`apps/desktop`, `apps/android`, `apps/wasm`), which supports desktop-only integration.
 
 ## Design Summary
 
-1. Add an observability module in `apps/desktop` that initializes an OTel tracer provider only in debug.
-2. Use OTLP HTTP exporter by default for desktop debug to avoid runtime constraints (`reqwest-blocking-client` path in `opentelemetry-otlp`).
+1. Keep desktop OTel provider initialization limited to `debug-otel` debug builds.
+2. Use Aspire's OTLP/gRPC endpoint (`4317` on the host) for local desktop debug.
 3. Use the latest Aspire Dashboard Docker container as the default local OTLP endpoint and web UI.
 4. Gate exporting on `OTEL_EXPORTER_OTLP_ENDPOINT` or `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`; if absent, keep existing logging only.
 5. Keep Aspire Dashboard authentication enabled and use the one-time login link (`/login?t=...`) from container logs.
 6. Do not run the container with `--rm`; stopped container and image must remain available in Docker.
 7. Use `opentelemetry-semantic-conventions` for standardized span/resource attributes.
-8. Add a debug UI action/button to start a root "user trace session".
+8. Create a root span for each button-triggered UI action at the action
+   dispatch boundary.
 9. Propagate trace context through existing command/event structs by adding optional trace metadata fields.
 10. In behaviors, create child spans for command handling and important state transitions.
 11. Shut down tracer provider on app exit to flush buffered spans.
 
-## Proposed Crates (Desktop App Only)
+## Desktop Feature Wiring
 
-In `apps/desktop/Cargo.toml`:
+In `apps/desktop/Cargo.toml`, expose the desktop-only debug opt-in:
 
 ```toml
-[dependencies]
-opentelemetry = { version = "0.31", optional = true }
-opentelemetry_sdk = { version = "0.31", optional = true, features = ["trace"] }
-opentelemetry-otlp = { version = "0.31", optional = true, features = ["trace", "http-proto", "reqwest-blocking-client"] }
-opentelemetry-semantic-conventions = { version = "0.31", optional = true }
-
 [features]
 default = []
 debug-otel = [
-  "dep:opentelemetry",
-  "dep:opentelemetry_sdk",
-  "dep:opentelemetry-otlp",
-  "dep:opentelemetry-semantic-conventions",
+  "choreo_components/otel",
 ]
 ```
+
+OTEL dependencies remain owned by the crates that need them. The desktop
+`debug-otel` feature is the supported app-level switch and is guarded so it
+cannot be compiled into release builds.
 
 Then compile-enable in desktop debug CI/dev command:
 
@@ -56,34 +61,36 @@ Then compile-enable in desktop debug CI/dev command:
 cargo run -p rchoreo_desktop --features debug-otel
 ```
 
-And runtime-enable export via env vars (Aspire local OTLP/HTTP):
+And runtime-enable export via env vars (Aspire local OTLP/gRPC):
 
 ```sh
-OTEL_SERVICE_NAME=rchoreo_desktop_debug
-OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318
-OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4317
+OTEL_EXPORTER_OTLP_PROTOCOL=grpc
 ```
+
+Do not set `OTEL_SERVICE_NAME` globally for this app on shared development
+machines. The desktop bootstrap uses `rchoreo_desktop` when `OTEL_SERVICE_NAME`
+is absent, while still honoring an explicitly scoped process-level override.
+
+OTLP/HTTP remains supported when explicitly configured with
+`OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf` and an HTTP trace endpoint such as
+`http://127.0.0.1:4318/v1/traces`.
 
 ## Module Layout
 
-Create new desktop-only files:
+Desktop bootstrap:
 
-- `apps/desktop/src/observability/mod.rs`
-- `apps/desktop/src/observability/otel.rs`
-- `apps/desktop/src/observability/trace_context.rs`
+- `apps/desktop/src/observability.rs`
 
-Responsibilities:
+Shared component facade:
 
-- `otel.rs`: init/shutdown provider and tracer handle.
-- `trace_context.rs`: small serializable context object for command/event propagation.
-- `mod.rs`: exports a no-op API when feature/config is disabled.
+- `crates/choreo_components/src/observability/mod.rs`
 
 ## Phased Implementation Plan
 
 ### Phase 1: Bootstrap and Safety Gates
 
-- Add `init_debug_otel()` in desktop startup (`apps/desktop/src/main.rs`).
-- `init_debug_otel()` should:
+- `init_debug_otel()` in desktop startup (`apps/desktop/src/main.rs`):
   - return no-op if `!cfg!(debug_assertions)`;
   - return no-op if endpoint env vars are absent;
   - build `SdkTracerProvider` + OTLP exporter otherwise.
@@ -105,15 +112,16 @@ impl Drop for OTelGuard {
 }
 ```
 
-### Phase 2: User-Button Root Trace
+### Phase 2: Button Action Root Traces
 
-- Add a debug-only UI command such as `StartDebugTraceCommand` from the main page/nav bar.
-- On click, create a root span with attributes:
+- Use the central tracing hook around `ChoreoMainAction` dispatch.
+- On every dispatched UI action, create a root span with attributes:
   - `otel.name` (span name)
   - `otel.kind` (`Internal`)
-  - `session.id`
-  - `code.filepath` (when available)
-- Store lightweight trace metadata in a shared debug session object (not in ViewModel text fields).
+  - `choreo.action.type`
+  - `choreo.ui.source`
+- Store lightweight trace metadata in the dispatched action or command context
+  (not in ViewModel text fields).
 
 ### Phase 3: Context Propagation Through Messages
 
@@ -156,6 +164,9 @@ pub struct TraceContext {
 ## 1. Build/Static
 
 - `cargo build -p rchoreo_desktop --features debug-otel`
+- `cargo build -p rchoreo_desktop --release`
+- `cargo build -p rchoreo_desktop --release --features debug-otel` must fail
+  at compile time so release artifacts cannot include OTEL tracing.
 - `cargo clippy -p rchoreo_desktop --all-targets --all-features -- -D warnings`
 - `cargo nextest run -p rchoreo_desktop`
 
@@ -183,9 +194,8 @@ Open the returned `http://localhost:18888/login?t=...` link in browser.
 Run app with env vars and debug feature:
 
 ```sh
-OTEL_SERVICE_NAME=rchoreo_desktop_debug
-OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318
-OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4317
+OTEL_EXPORTER_OTLP_PROTOCOL=grpc
 cargo run -p rchoreo_desktop --features debug-otel
 ```
 
@@ -198,7 +208,8 @@ docker start aspire-dashboard
 
 Assertions:
 
-- clicking trace button emits a root span;
+- user-triggered UI actions emit root spans;
+- render-loop actions such as `floor.DrawFloor` do not emit root spans;
 - open choreo/audio flows create child spans in sequence;
 - when env vars are missing, no export attempts are made;
 - release build has no debug tracing behavior.
@@ -210,14 +221,16 @@ Assertions:
 
 ## Risks and Mitigations
 
-- Runtime/exporter mismatch risk: stay on HTTP + `reqwest-blocking-client` for desktop debug first.
+- Runtime/exporter mismatch risk: use Aspire's gRPC endpoint by default, keep
+  HTTP/protobuf support for collectors configured that way, and log the selected
+  protocol/endpoint at startup.
 - Span volume risk in timer loops: sample user-initiated flows first, add throttling where needed.
 - Context propagation complexity: introduce one shared `TraceContext` type and only attach to selected message types initially.
 
 ## Recommended First Follow-Up Ticket Breakdown
 
-1. `observability: add desktop debug OTel bootstrap module with env gating`
-2. `observability: add debug trace button and root span`
+1. `observability: propagate TraceContext through all root action spans`
+2. `observability: add component-specific attributes for high-value actions`
 3. `observability: propagate TraceContext through open choreo/audio commands`
 4. `observability: instrument state machine transitions and core behaviors`
 5. `observability: add tests for gating and trace propagation`

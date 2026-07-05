@@ -47,6 +47,16 @@ impl SpanGuard {
             span.set_attribute(KeyValue::new(_key, _value));
         }
     }
+
+    pub fn set_i64_attribute(&mut self, _key: &'static str, _value: i64) {
+        #[cfg(feature = "otel")]
+        if let Some(span) = self.span.as_mut() {
+            use opentelemetry::KeyValue;
+            use opentelemetry::trace::Span;
+
+            span.set_attribute(KeyValue::new(_key, _value));
+        }
+    }
 }
 
 impl Drop for SpanGuard {
@@ -76,6 +86,13 @@ pub fn is_tracing_enabled() -> bool {
 #[cfg(not(feature = "otel"))]
 pub fn is_tracing_enabled() -> bool {
     false
+}
+
+pub fn start_button_action_span(source: &'static str, action_type: String) -> SpanGuard {
+    let mut span = start_internal_span("choreo.ui.button_action", None);
+    span.set_string_attribute("choreo.ui.source", source.to_string());
+    span.set_string_attribute("choreo.action.type", action_type);
+    span
 }
 
 #[cfg(feature = "otel")]

@@ -6,6 +6,11 @@
 #![deny(elided_lifetimes_in_paths)]
 #![deny(clippy::all)]
 
+#[cfg(all(feature = "debug-otel", not(debug_assertions)))]
+compile_error!(
+    "debug-otel is only supported in debug builds; release builds must not include OTEL tracing"
+);
+
 use choreo_components::AppShellStore;
 use choreo_components::choreo_main::MainPageActionHandlers;
 use choreo_components::choreo_main::MainPageDependencies;
@@ -19,6 +24,7 @@ use std::rc::Rc;
 use std::sync::Once;
 
 mod app_icon;
+mod observability;
 
 const APP_ID: &str = "rchoreo_desktop";
 const APP_TITLE: &str = "ChoreoApp";
@@ -58,6 +64,7 @@ impl eframe::App for DesktopEguiApp {
 
 fn main() -> eframe::Result<()> {
     init_logging();
+    let _otel_guard = observability::init_debug_otel();
     log::info!("starting {APP_ID}");
 
     let native_options = eframe::NativeOptions {
