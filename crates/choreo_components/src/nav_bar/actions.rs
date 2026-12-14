@@ -11,6 +11,10 @@ pub enum NavBarAction {
     SetAudioPlayerOpened { is_open: bool },
     SetFloorSvgOverlayOpened { is_open: bool },
     SetSelectedMode { mode: InteractionMode },
+    SaveAs(crate::choreo_main::actions::SaveFormat),
+    SaveCurrent,
+    OpenArchive,
+    OpenChoreo,
     OpenAudio,
     OpenImage,
     ResetFloorViewport,
@@ -25,6 +29,10 @@ impl NavBarAction {
             | Self::ToggleChoreographySettings
             | Self::CloseChoreographySettings
             | Self::SetSelectedMode { .. }
+            | Self::SaveAs(_)
+            | Self::SaveCurrent
+            | Self::OpenArchive
+            | Self::OpenChoreo
             | Self::OpenAudio
             | Self::OpenImage
             | Self::ResetFloorViewport => true,
@@ -43,6 +51,10 @@ impl NavBarAction {
             | Self::CloseNavigation
             | Self::ToggleChoreographySettings
             | Self::CloseChoreographySettings
+            | Self::SaveAs(_)
+            | Self::SaveCurrent
+            | Self::OpenArchive
+            | Self::OpenChoreo
             | Self::OpenAudio
             | Self::OpenImage
             | Self::ResetFloorViewport => "nav_bar.buttons",

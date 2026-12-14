@@ -29,7 +29,6 @@ pub enum InteractionMode {
     RotateAroundCenter,
     RotateAroundDancer,
     Scale,
-    LineOfSight,
     BodyOrientation,
     HeadPosition,
     MovementSpline,

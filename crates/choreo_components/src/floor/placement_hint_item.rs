@@ -20,7 +20,7 @@ pub(super) fn draw_placement_hint(
         return;
     }
 
-    let strings = floor_translations("en");
+    let strings = floor_translations(crate::i18n::locale());
     let start = egui::pos2(
         canvas_rect.left() + tokens::PLACEMENT_TEXT_LEFT,
         canvas_rect.top() + tokens::PLACEMENT_TEXT_TOP,

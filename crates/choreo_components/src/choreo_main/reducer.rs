@@ -64,8 +64,7 @@ pub fn reduce_with_behaviors(state: &mut ChoreoMainState, action: ChoreoMainActi
             state.is_audio_player_open = false;
         }
         ChoreoMainAction::SelectMode { index } => {
-            state.selected_mode_index = index;
-            if let Some(mode) = interaction_mode_from_index(index) {
+            if let Some(mode) = crate::nav_bar::state::mode_option_from_index(index) {
                 apply_mode(state, mode, state.floor_state.selected_positions.len());
             }
         }
@@ -147,18 +146,34 @@ pub fn reduce_with_behaviors(state: &mut ChoreoMainState, action: ChoreoMainActi
             state.dialog_content = None;
             state.is_dialog_open = false;
         }
+        ChoreoMainAction::RequestOpenArchive => {} // The host resolves the archive picker before reduction.
         ChoreoMainAction::RequestOpenChoreo(request) => {
             open_choreo_file_behavior::request_open_choreo(state, request);
         }
+        ChoreoMainAction::SaveAs(format) => {
+            state
+                .outgoing_save_choreo_requests
+                .push(super::actions::SaveChoreoRequested::As(format));
+        }
         ChoreoMainAction::RequestSaveChoreo => {
             if let Some(file_path) = state.last_opened_choreo_file.as_ref().filter(|path| {
-                !path.trim().is_empty() && std::path::Path::new(path.as_str()).exists()
+                !path.trim().is_empty()
+                    && (std::path::Path::new(path.as_str()).is_file()
+                        || cfg!(any(
+                            target_arch = "wasm32",
+                            target_os = "android",
+                            target_os = "ios"
+                        )))
             }) {
+                state.outgoing_save_choreo_requests.push(
+                    super::actions::SaveChoreoRequested::Current(file_path.clone()),
+                );
+            } else {
                 state
                     .outgoing_save_choreo_requests
-                    .push(super::actions::SaveChoreoRequested {
-                        file_path: file_path.clone(),
-                    });
+                    .push(super::actions::SaveChoreoRequested::As(
+                        super::actions::SaveFormat::Choreography,
+                    ));
             }
         }
         ChoreoMainAction::RequestOpenAudio(request) => {
@@ -284,53 +299,10 @@ pub fn reduce_with_behaviors(state: &mut ChoreoMainState, action: ChoreoMainActi
     }
 }
 
-pub(crate) fn interaction_mode_from_index(index: i32) -> Option<InteractionMode> {
-    match index {
-        0 => Some(InteractionMode::View),
-        1 => Some(InteractionMode::Move),
-        2 => Some(InteractionMode::RotateAroundCenter),
-        3 => Some(InteractionMode::RotateAroundDancer),
-        4 => Some(InteractionMode::Scale),
-        5 => Some(InteractionMode::LineOfSight),
-        6 => Some(InteractionMode::BodyOrientation),
-        7 => Some(InteractionMode::HeadPosition),
-        8 => Some(InteractionMode::MovementSpline),
-        _ => None,
-    }
-}
-
-fn interaction_mode_index(mode: InteractionMode) -> i32 {
-    match mode {
-        InteractionMode::View => 0,
-        InteractionMode::Move => 1,
-        InteractionMode::RotateAroundCenter => 2,
-        InteractionMode::RotateAroundDancer => 3,
-        InteractionMode::Scale => 4,
-        InteractionMode::LineOfSight => 5,
-        InteractionMode::BodyOrientation => 6,
-        InteractionMode::HeadPosition => 7,
-        InteractionMode::MovementSpline => 8,
-    }
-}
-
-pub(crate) fn map_global_interaction_mode(mode: InteractionMode) -> crate::global::InteractionMode {
-    match mode {
-        InteractionMode::View => crate::global::InteractionMode::View,
-        InteractionMode::Move => crate::global::InteractionMode::Move,
-        InteractionMode::RotateAroundCenter => crate::global::InteractionMode::RotateAroundCenter,
-        InteractionMode::RotateAroundDancer => crate::global::InteractionMode::RotateAroundDancer,
-        InteractionMode::Scale => crate::global::InteractionMode::Scale,
-        InteractionMode::LineOfSight => crate::global::InteractionMode::LineOfSight,
-        InteractionMode::BodyOrientation => crate::global::InteractionMode::BodyOrientation,
-        InteractionMode::HeadPosition => crate::global::InteractionMode::HeadPosition,
-        InteractionMode::MovementSpline => crate::global::InteractionMode::MovementSpline,
-    }
-}
-
 fn apply_mode(state: &mut ChoreoMainState, mode: InteractionMode, count: usize) {
     use crate::floor::state::InteractionMode as FloorMode;
     state.interaction_mode = mode;
-    state.selected_mode_index = interaction_mode_index(mode);
+    state.selected_mode_index = crate::nav_bar::state::mode_index(mode);
     state.selected_positions_count = count;
     state.interaction_state_machine = map_interaction_state(mode, count);
     let floor = &mut state.floor_state;
@@ -372,7 +344,6 @@ fn map_interaction_state(
         }
         InteractionMode::Scale => InteractionStateMachineState::ScalePositionsSelection,
         InteractionMode::View
-        | InteractionMode::LineOfSight
         | InteractionMode::BodyOrientation
         | InteractionMode::HeadPosition
         | InteractionMode::MovementSpline => InteractionStateMachineState::Idle,

@@ -22,12 +22,22 @@ macro_rules! check_eq {
 
 #[test]
 fn runtime_dispatch_consumes_each_effect_once() {
+    let open_choreo_count = Arc::new(AtomicUsize::new(0));
     let open_audio_count = Arc::new(AtomicUsize::new(0));
     let open_image_count = Arc::new(AtomicUsize::new(0));
     let reset_count = Arc::new(AtomicUsize::new(0));
     let mode_count = Arc::new(AtomicUsize::new(0));
 
     let mut handlers = NavBarRuntimeHandlers {
+        open_archive_requested: None,
+        save_current_requested: None,
+        save_requested: None,
+        open_choreo_requested: Some(Box::new({
+            let count = Arc::clone(&open_choreo_count);
+            move |_| {
+                count.fetch_add(1, Ordering::SeqCst);
+            }
+        })),
         open_audio_requested: Some(Box::new({
             let count = Arc::clone(&open_audio_count);
             move |_| {
@@ -56,6 +66,7 @@ fn runtime_dispatch_consumes_each_effect_once() {
 
     dispatch_effects(
         vec![
+            NavBarEffect::OpenChoreoRequested,
             NavBarEffect::OpenAudioRequested,
             NavBarEffect::OpenImageRequested,
             NavBarEffect::ResetFloorViewportRequested,
@@ -68,6 +79,7 @@ fn runtime_dispatch_consumes_each_effect_once() {
 
     let mut errors = Vec::new();
 
+    check_eq!(errors, open_choreo_count.load(Ordering::SeqCst), 1);
     check_eq!(errors, open_audio_count.load(Ordering::SeqCst), 1);
     check_eq!(errors, open_image_count.load(Ordering::SeqCst), 1);
     check_eq!(errors, reset_count.load(Ordering::SeqCst), 1);

@@ -2,7 +2,6 @@ use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
 
-use choreo_master_mobile_json::export_to_file;
 use choreo_master_mobile_json::import;
 use choreo_models::ChoreographyModel;
 use choreo_models::ChoreographyModelMapper;
@@ -32,17 +31,20 @@ use super::messages::CloseDialogCommand;
 use super::messages::OpenImageRequested;
 use super::messages::ShowDialogCommand;
 use super::open_audio_behavior;
-use super::reducer::interaction_mode_from_index;
-use super::reducer::map_global_interaction_mode;
 use super::reducer::map_selected_scene_state;
 use super::reducer::reduce;
 use super::reducer::reduce_with_behaviors;
 use super::reducer::sync_audio_position_internal;
 use super::state::ChoreoMainState;
 use super::store::ChoreoMainStore;
+use crate::nav_bar::state::mode_option_from_index;
+
+type SavePathPicker = dyn Fn(&Path) -> Option<std::path::PathBuf>;
 
 #[derive(Clone, Default)]
 pub struct ChoreoMainActionHandlers {
+    pub pick_archive_path: Option<Rc<dyn Fn() -> Option<std::path::PathBuf>>>,
+    pub pick_save_path: Option<Rc<SavePathPicker>>,
     pub pick_choreo_file: Option<Rc<dyn Fn() -> Option<OpenChoreoRequested>>>,
     pub pick_audio_path: Option<Rc<dyn Fn() -> Option<String>>>,
     pub pick_image_path: Option<Rc<dyn Fn() -> Option<String>>>,
@@ -82,10 +84,101 @@ impl ChoreoMainRuntime {
         }
     }
 
+    #[cfg(any(target_arch = "wasm32", target_os = "android", target_os = "ios"))]
+    pub(crate) fn poll_documents(&self, context: &egui::Context) {
+        use super::portable::ResultEvent;
+        let dialogs = &self.behaviors.dialogs;
+        *dialogs.context.borrow_mut() = context.clone();
+        while let Ok(event) = dialogs.receiver.try_recv() {
+            let state = self.state();
+            let mut state = state.borrow_mut();
+            match event {
+                ResultEvent::Opened(doc, handle) => {
+                    let replaces = super::archive::extension(&doc.name, "zip")
+                        || super::archive::extension(&doc.name, "choreo");
+                    match self.open_document(&mut state, doc) {
+                        Ok(()) if replaces => *dialogs.target.borrow_mut() = Some(handle),
+                        Ok(()) => {}
+                        Err(error) => show_open_error(&mut state, error),
+                    }
+                }
+                ResultEvent::Saved(name, handle) => {
+                    state.last_opened_choreo_file = Some(name);
+                    *dialogs.target.borrow_mut() = Some(handle);
+                }
+                ResultEvent::Error(message) => reduce(
+                    &mut state,
+                    ChoreoMainAction::ShowDialog {
+                        content: Some(message),
+                    },
+                ),
+            }
+        }
+    }
+
+    #[cfg(any(target_arch = "wasm32", target_os = "android", target_os = "ios"))]
+    fn open_document(
+        &self,
+        state: &mut ChoreoMainState,
+        doc: super::files::Document,
+    ) -> std::io::Result<()> {
+        use super::files::Asset;
+        let mut audio = self.audio_runtime.borrow_mut();
+        let handlers = &self.action_handlers;
+        let behaviors = &self.behaviors;
+        if super::archive::extension(&doc.name, "zip") {
+            return open_bundle(state, doc.name, doc.bytes, handlers, behaviors, &mut audio);
+        }
+        if super::archive::extension(&doc.name, "choreo") {
+            let request = OpenChoreoRequested {
+                file_path: None,
+                file_name: Some(doc.name),
+                contents: String::from_utf8(doc.bytes).map_err(std::io::Error::other)?,
+            };
+            if !apply_open_choreo_request(state, request, None, handlers, behaviors, &mut audio) {
+                return Err(std::io::ErrorKind::InvalidData.into());
+            }
+        } else if super::archive::extension(&doc.name, "mp3") {
+            let song = Asset::new(doc, ".mp3")?;
+            route_open_audio_request(
+                state,
+                &mut audio,
+                OpenAudioRequested {
+                    file_path: song.path.clone(),
+                    trace_context: None,
+                },
+                handlers,
+                behaviors,
+                false,
+            );
+            behaviors.media.borrow_mut().music = Some(song);
+        } else if super::archive::extension(&doc.name, "svg") {
+            let floor = Asset::new(doc, ".svg")?;
+            apply_embedded_floor(state, Some(&floor));
+            behaviors.media.borrow_mut().floor = Some(floor);
+        }
+        Ok(())
+    }
+
     pub fn dispatch(&self, action: ChoreoMainAction) {
         let _span = action.starts_user_trace_span().then(|| {
             start_button_action_span(action.trace_source_component(), action.trace_action_type())
         });
+        #[cfg(any(target_arch = "wasm32", target_os = "android", target_os = "ios"))]
+        if self.behaviors.dialogs.pick(&action) {
+            return;
+        }
+        if matches!(action, ChoreoMainAction::RequestOpenArchive) {
+            if let Some(path) = self
+                .action_handlers
+                .pick_archive_path
+                .as_ref()
+                .and_then(|pick| pick())
+            {
+                self.route_external_file_path(&path.to_string_lossy());
+            }
+            return;
+        }
         let action = action.with_trace_context_from_current_span();
         let state = self.store.state();
         let mut state = state.borrow_mut();
@@ -189,6 +282,14 @@ impl ChoreoMainRuntime {
             .unwrap_or_default()
             .to_ascii_lowercase();
 
+        if extension == "zip" {
+            self.dispatch(ChoreoMainAction::RequestOpenChoreo(OpenChoreoRequested {
+                file_path: Some(file_path.into()),
+                file_name: None,
+                contents: String::new(),
+            }));
+            return;
+        }
         if extension == "choreo" {
             let Ok(contents) = std::fs::read_to_string(file_path) else {
                 return;
@@ -281,11 +382,17 @@ pub(crate) fn consume_outgoing_commands(
 
     for request in save_requests {
         let mut span = start_command_route_span("choreo.main.apply_save_choreo_request");
-        span.set_bool_attribute(
-            "choreo.command.has_file_path",
-            !request.file_path.trim().is_empty(),
-        );
-        apply_save_choreo_request(state, request.file_path.as_str());
+        let result = super::save::apply(state, request, handlers, behaviors);
+        span.set_bool_attribute("choreo.success", result.is_ok());
+        if let Err(error) = result {
+            log::warn!("Save failed: {error}");
+            reduce(
+                state,
+                ChoreoMainAction::ShowDialog {
+                    content: Some(crate::i18n::t(crate::i18n::locale(), "FileSaveFailed")),
+                },
+            );
+        }
     }
 
     for command in open_svg_commands {
@@ -308,6 +415,27 @@ fn route_open_choreo_request(
     audio_runtime: &mut AudioPlayerRuntime,
 ) {
     let mut span = start_command_route_span("choreo.main.resolve_open_choreo_request");
+    if let Some(path) = request
+        .file_path
+        .as_deref()
+        .filter(|s| super::archive::extension(s, "zip"))
+    {
+        let result = std::fs::read(path).and_then(|bytes| {
+            open_bundle(
+                state,
+                path.to_owned(),
+                bytes,
+                handlers,
+                behaviors,
+                audio_runtime,
+            )
+        });
+        if let Err(error) = result {
+            span.set_bool_attribute("choreo.success", false);
+            show_open_error(state, error);
+        }
+        return;
+    }
     let resolved_request = if request.contents.trim().is_empty() {
         handlers
             .pick_choreo_file
@@ -327,21 +455,83 @@ fn route_open_choreo_request(
         request_open_choreo(resolved_request.clone());
     }
 
-    if apply_open_choreo_request(
+    if !apply_open_choreo_request(
         state,
         resolved_request.clone(),
+        None,
         handlers,
         behaviors,
         audio_runtime,
-    ) && let Some(behavior) = behaviors.open_choreo_file.as_ref()
-    {
+    ) {
+        span.set_bool_attribute("choreo.success", false);
+        show_open_error(state, std::io::ErrorKind::InvalidData.into());
+    } else if let Some(behavior) = behaviors.open_choreo_file.as_ref() {
         behavior.sync_last_opened_choreo_preference(&resolved_request);
     }
+}
+
+fn show_open_error(state: &mut ChoreoMainState, error: std::io::Error) {
+    log::warn!("Open failed: {error}");
+    reduce(
+        state,
+        ChoreoMainAction::ShowDialog {
+            content: Some(crate::i18n::t(crate::i18n::locale(), "FileOpenFailed")),
+        },
+    );
+}
+
+fn open_bundle(
+    state: &mut ChoreoMainState,
+    path: String,
+    bytes: Vec<u8>,
+    handlers: &ChoreoMainActionHandlers,
+    behaviors: &ChoreoMainBehaviors,
+    audio_runtime: &mut AudioPlayerRuntime,
+) -> std::io::Result<()> {
+    use super::files::Asset;
+    let bundle = super::archive::read(&bytes)?;
+    let request = OpenChoreoRequested {
+        file_path: Some(path),
+        file_name: Some(bundle.choreo.name),
+        contents: String::from_utf8(bundle.choreo.bytes).map_err(std::io::Error::other)?,
+    };
+    let mut assets = super::files::Media {
+        archive: Default::default(),
+        music: bundle
+            .music
+            .map(|doc| Asset::new(doc, ".mp3"))
+            .transpose()?,
+        floor: bundle
+            .floor
+            .map(|doc| Asset::new(doc, ".svg"))
+            .transpose()?,
+    };
+    assets.archive.music_path = assets.music.as_ref().map(|asset| asset.path.clone());
+    assets.archive.floor_path = assets.floor.as_ref().map(|asset| asset.path.clone());
+    #[cfg(any(target_arch = "wasm32", target_os = "android", target_os = "ios"))]
+    {
+        assets.archive.bytes = bytes;
+    }
+    if !apply_open_choreo_request(
+        state,
+        request,
+        Some(assets),
+        handlers,
+        behaviors,
+        audio_runtime,
+    ) {
+        return Err(std::io::ErrorKind::InvalidData.into());
+    }
+    if let Some(behavior) = behaviors.open_choreo_file.as_ref() {
+        behavior.remember_path(state.last_opened_choreo_file.as_deref());
+    }
+    Ok(())
 }
 
 fn apply_open_choreo_request(
     state: &mut ChoreoMainState,
     request: OpenChoreoRequested,
+    assets: Option<super::files::Media>,
     handlers: &ChoreoMainActionHandlers,
     behaviors: &ChoreoMainBehaviors,
     audio_runtime: &mut AudioPlayerRuntime,
@@ -353,15 +543,21 @@ fn apply_open_choreo_request(
     };
 
     let mapper = ChoreographyModelMapper;
-    let choreography = mapper.map_to_model(&json_model);
+    let mut choreography = mapper.map_to_model(&json_model);
+    let music = if let Some(media) = assets.as_ref() {
+        // Never follow external file references from an archive.
+        choreography.settings.music_path_absolute = None;
+        choreography.settings.music_path_relative =
+            media.music.as_ref().map(|asset| asset.name.clone());
+        media.music.as_ref().map(|asset| asset.path.clone())
+    } else {
+        super::save::resolve_music(&choreography, request.file_path.as_deref())
+    };
     let selected_scene = choreography.scenes.first().map(map_selected_scene_state);
-    let audio_request =
-        resolve_audio_request(&choreography, request.file_path.as_deref()).map(|file_path| {
-            OpenAudioRequested {
-                file_path,
-                trace_context: current_trace_context(),
-            }
-        });
+    let audio_request = music.map(|file_path| OpenAudioRequested {
+        file_path,
+        trace_context: current_trace_context(),
+    });
 
     reduce(
         state,
@@ -392,6 +588,19 @@ fn apply_open_choreo_request(
     state.last_opened_choreo_file = last_opened_choreo_file;
     state.draw_floor_request_count += 1;
 
+    if audio_request.is_none()
+        && state
+            .audio_player_state
+            .last_opened_audio_file_path
+            .is_some()
+    {
+        audio_runtime.close();
+        reduce(
+            state,
+            ChoreoMainAction::AudioPlayerAction(AudioPlayerAction::CloseAudioFile),
+        );
+        state.audio_player_state.last_opened_audio_file_path = None;
+    }
     if let Some(audio_request) = audio_request {
         route_open_audio_request(
             state,
@@ -403,8 +612,35 @@ fn apply_open_choreo_request(
         );
     }
 
+    let mut session = behaviors.media.borrow_mut();
+    let reset_floor = assets.is_some()
+        || session
+            .floor
+            .as_ref()
+            .is_some_and(|f| Some(&f.path) == state.svg_file_path.as_ref());
+    *session = assets.unwrap_or_default();
+    if reset_floor {
+        apply_embedded_floor(state, session.floor.as_ref());
+    }
     span.set_bool_attribute("choreo.success", true);
     true
+}
+
+fn apply_embedded_floor(state: &mut ChoreoMainState, asset: Option<&super::files::Asset>) {
+    let path = asset.map(|f| f.path.clone());
+    state.svg_file_path = path.clone();
+    #[cfg(target_arch = "wasm32")]
+    {
+        state.floor_state.svg_source_path = path;
+        state.floor_state.svg_source_bytes = asset.map(|f| f.bytes.clone());
+        state.floor_state.svg_source_size = state
+            .floor_state
+            .svg_source_bytes
+            .as_deref()
+            .and_then(crate::floor::reducer::svg_source_size_from_bytes);
+    }
+    super::reducer::refresh_floor_projection(state);
+    state.draw_floor_request_count += 1;
 }
 
 fn route_open_svg_command(
@@ -437,11 +673,6 @@ fn route_open_svg_command(
     if let Some(request_open_image) = handlers.request_open_image.as_ref() {
         span.set_bool_attribute("choreo.success", true);
         request_open_image(command.file_path);
-        return;
-    }
-
-    if let Some(pick_image_path) = handlers.pick_image_path.as_ref() {
-        let _ = pick_image_path();
     }
     span.set_bool_attribute("choreo.success", true);
 }
@@ -463,10 +694,10 @@ pub(crate) fn apply_action_behaviors(
             }
         }
         ChoreoMainAction::SelectMode { index } => {
-            if let Some(mode) = interaction_mode_from_index(*index)
+            if let Some(mode) = mode_option_from_index(*index)
                 && let Some(behavior) = behaviors.apply_interaction_mode.as_ref()
             {
-                behavior.apply(map_global_interaction_mode(mode));
+                behavior.apply(mode);
             }
         }
         ChoreoMainAction::ApplyOpenSvgFile(command) => {
@@ -476,7 +707,7 @@ pub(crate) fn apply_action_behaviors(
         }
         ChoreoMainAction::ApplyInteractionMode { mode, .. } => {
             if let Some(behavior) = behaviors.apply_interaction_mode.as_ref() {
-                behavior.apply(map_global_interaction_mode(*mode));
+                behavior.apply(*mode);
             }
         }
         _ => {}
@@ -556,7 +787,8 @@ fn apply_open_audio_request(
         return;
     }
 
-    let file_exists = Path::new(file_path).is_file();
+    let file_exists = Path::new(file_path).is_file()
+        || (cfg!(target_arch = "wasm32") && file_path.starts_with("blob:"));
     span.set_bool_attribute("choreo.file.exists", file_exists);
     audio_runtime.set_backend(state.settings_state.audio_player_backend);
     if file_exists {
@@ -711,6 +943,7 @@ pub(crate) fn poll_audio_runtime(
 
     state.audio_player_state.has_player
         && (state.audio_player_state.is_playing
+            || (cfg!(target_arch = "wasm32") && sample.duration == 0.0)
             || state.audio_player_state.pending_seek_position.is_some())
 }
 
@@ -737,58 +970,6 @@ fn map_audio_player_choreography_scenes(
             timestamp: scene.timestamp.clone(),
         })
         .collect()
-}
-
-fn resolve_audio_request(
-    choreography: &ChoreographyModel,
-    choreography_file_path: Option<&str>,
-) -> Option<String> {
-    if let Some(path) = choreography.settings.music_path_absolute.as_ref()
-        && !path.trim().is_empty()
-    {
-        return Some(path.clone());
-    }
-
-    if let Some(relative) = choreography.settings.music_path_relative.as_ref()
-        && !relative.trim().is_empty()
-        && let Some(file_path) = choreography_file_path
-    {
-        let base_dir = Path::new(file_path)
-            .parent()
-            .unwrap_or_else(|| Path::new(""));
-        return Some(base_dir.join(relative).to_string_lossy().into_owned());
-    }
-
-    None
-}
-
-fn apply_save_choreo_request(state: &mut ChoreoMainState, file_path: &str) {
-    let mut span = start_command_route_span("choreo.main.save_choreo_file");
-    if file_path.trim().is_empty() {
-        span.set_bool_attribute("choreo.success", false);
-        return;
-    }
-
-    let path = Path::new(file_path);
-    if !path.exists() {
-        span.set_bool_attribute("choreo.success", false);
-        return;
-    }
-
-    let mut choreography = state.choreography_settings_state.choreography.clone();
-    choreography.last_save_date = crate::time::SystemClock::now_utc();
-    let mapper = ChoreographyModelMapper;
-    let json_model = mapper.map_to_json(&choreography);
-    if export_to_file(path, &json_model).is_err() {
-        span.set_bool_attribute("choreo.success", false);
-        return;
-    }
-
-    state
-        .choreography_settings_state
-        .choreography
-        .last_save_date = choreography.last_save_date;
-    span.set_bool_attribute("choreo.success", true);
 }
 
 pub(crate) fn enqueue_open_audio_request(state: &mut ChoreoMainState, request: OpenAudioRequested) {

@@ -26,6 +26,9 @@ pub struct ChoreoMainBehaviorDependencies {
 
 #[derive(Clone, Default)]
 pub struct ChoreoMainBehaviors {
+    #[cfg(any(target_arch = "wasm32", target_os = "android", target_os = "ios"))]
+    pub(super) dialogs: Rc<super::portable::Dialogs>,
+    pub(super) media: Rc<RefCell<super::files::Media>>,
     pub apply_interaction_mode: Option<ApplyInteractionModeBehavior>,
     pub open_audio: Option<OpenAudioBehavior>,
     pub open_choreo_file: Option<OpenChoreoFileBehavior>,
@@ -58,6 +61,9 @@ impl ChoreoMainBehaviors {
         });
 
         Self {
+            #[cfg(any(target_arch = "wasm32", target_os = "android", target_os = "ios"))]
+            dialogs: Default::default(),
+            media: Default::default(),
             apply_interaction_mode,
             open_audio,
             open_choreo_file,

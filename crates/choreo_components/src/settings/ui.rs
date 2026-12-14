@@ -28,8 +28,6 @@ use super::state::ThemeMode;
 use super::translations::settings_translations;
 use crate::material::styling::material_schemes::MaterialThemeVariant;
 
-const DEFAULT_LOCALE: &str = "en";
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ThemeSelection {
     UseSystemTheme,
@@ -49,7 +47,7 @@ struct ColorCardSpec<'a> {
 #[must_use]
 pub fn draw(ui: &mut Ui, state: &SettingsState) -> Vec<SettingsAction> {
     let mut actions: Vec<SettingsAction> = Vec::new();
-    let strings = settings_translations(DEFAULT_LOCALE);
+    let strings = settings_translations(crate::i18n::locale());
 
     ui.spacing_mut().item_spacing = vec2(content_spacing_token(), content_spacing_token());
 

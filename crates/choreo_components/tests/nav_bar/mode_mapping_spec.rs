@@ -41,7 +41,6 @@ fn mode_mapping_round_trips_all_modes() {
         InteractionMode::RotateAroundCenter,
         InteractionMode::RotateAroundDancer,
         InteractionMode::Scale,
-        InteractionMode::LineOfSight,
         InteractionMode::BodyOrientation,
         InteractionMode::HeadPosition,
         InteractionMode::MovementSpline,
@@ -49,14 +48,14 @@ fn mode_mapping_round_trips_all_modes() {
 
     let mut errors = Vec::new();
 
-    for mode in modes {
+    for (expected, mode) in modes.into_iter().enumerate() {
         let index = mode_index(mode);
-        check!(errors, index >= 0);
+        check!(errors, index == expected as i32);
         check_eq!(errors, mode_option_from_index(index), Some(mode));
     }
 
     check_eq!(errors, mode_option_from_index(-1), None::<InteractionMode>);
-    check_eq!(errors, mode_option_from_index(99), None::<InteractionMode>);
+    check_eq!(errors, mode_option_from_index(8), None::<InteractionMode>);
 
     assert_no_errors(errors);
 }

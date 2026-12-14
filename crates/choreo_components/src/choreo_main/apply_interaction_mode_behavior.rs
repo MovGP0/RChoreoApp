@@ -91,7 +91,6 @@ impl ApplyInteractionModeBehavior {
                 state_machine.try_apply(&ScalePositionsSelectionCompletedTrigger);
             }
             InteractionMode::View
-            | InteractionMode::LineOfSight
             | InteractionMode::BodyOrientation
             | InteractionMode::HeadPosition
             | InteractionMode::MovementSpline => {

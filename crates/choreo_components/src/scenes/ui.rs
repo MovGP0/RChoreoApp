@@ -27,7 +27,6 @@ use super::translations::scenes_translations;
 use super::ui_icons;
 use super::ui_icons::UiIconKey;
 
-const DEFAULT_LOCALE: &str = "en";
 const SEARCH_BAR_HEIGHT_PX: f32 = 44.0;
 const SEARCH_BAR_ICON_BUTTON_SIZE_PX: f32 = 24.0;
 const TOOLBAR_ROW_HEIGHT_PX: f32 = 48.0;
@@ -72,10 +71,6 @@ pub fn scene_pane_action_flow(state: &ScenesState) -> Vec<ScenesAction> {
     if state.can_delete_scene {
         actions.push(ScenesAction::OpenDeleteSceneDialog);
     }
-    actions.push(ScenesAction::RequestOpenChoreography);
-    if state.can_save_choreo {
-        actions.push(ScenesAction::RequestSaveChoreography);
-    }
     if state.can_navigate_to_settings {
         actions.push(ScenesAction::NavigateToSettings);
     }
@@ -88,7 +83,7 @@ pub fn scene_pane_action_flow(state: &ScenesState) -> Vec<ScenesAction> {
 pub fn draw(ui: &mut Ui, state: &ScenesState) -> Vec<ScenesAction> {
     let mut actions: Vec<ScenesAction> = Vec::new();
     let metrics = material_style_metrics();
-    let strings = scenes_translations(DEFAULT_LOCALE);
+    let strings = scenes_translations(crate::i18n::locale());
     let panel_width = ui.available_width().max(0.0);
     let palette = material_palette_for_visuals(ui.visuals());
 
@@ -101,7 +96,7 @@ pub fn draw(ui: &mut Ui, state: &ScenesState) -> Vec<ScenesAction> {
             draw_edit_toolbar_row(ui, state, &mut actions);
         });
         draw_fixed_height_section(ui, panel_width, SEARCH_BAR_HEIGHT_PX, |ui| {
-            draw_search_bar(ui, panel_width, state, &mut actions, DEFAULT_LOCALE);
+            draw_search_bar(ui, panel_width, state, &mut actions, crate::i18n::locale());
         });
 
         ui.allocate_ui_with_layout(
@@ -146,7 +141,7 @@ pub fn draw(ui: &mut Ui, state: &ScenesState) -> Vec<ScenesAction> {
     });
 
     if let Some(dialog_scene) = delete_scene_dialog_scene(state) {
-        match draw_delete_scene_dialog(ui, dialog_scene, DEFAULT_LOCALE) {
+        match draw_delete_scene_dialog(ui, dialog_scene, crate::i18n::locale()) {
             Some(action @ DeleteSceneDialogAction::Cancel) => {
                 let _ = action.trace_source_component();
                 actions.push(ScenesAction::CancelDeleteSceneDialog);
@@ -216,16 +211,6 @@ pub fn scene_add_after_icon() -> ui_icons::UiIconSpec {
 #[must_use]
 pub fn scene_delete_icon() -> ui_icons::UiIconSpec {
     ui_icons::icon(UiIconKey::ScenesDelete)
-}
-
-#[must_use]
-pub fn open_choreography_icon() -> ui_icons::UiIconSpec {
-    ui_icons::icon(UiIconKey::ScenesOpenChoreography)
-}
-
-#[must_use]
-pub fn save_choreography_icon() -> ui_icons::UiIconSpec {
-    ui_icons::icon(UiIconKey::ScenesSaveChoreography)
 }
 
 #[must_use]
@@ -377,7 +362,7 @@ fn draw_search_bar(
 }
 
 fn draw_edit_toolbar_row(ui: &mut Ui, state: &ScenesState, actions: &mut Vec<ScenesAction>) {
-    let strings = scenes_translations(DEFAULT_LOCALE);
+    let strings = scenes_translations(crate::i18n::locale());
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = material_style_metrics().spacings.spacing_12;
         let add_before = scene_add_before_icon();
@@ -407,23 +392,9 @@ fn draw_edit_toolbar_row(ui: &mut Ui, state: &ScenesState, actions: &mut Vec<Sce
 }
 
 fn draw_navigation_toolbar_row(ui: &mut Ui, state: &ScenesState, actions: &mut Vec<ScenesAction>) {
-    let strings = scenes_translations(DEFAULT_LOCALE);
+    let strings = scenes_translations(crate::i18n::locale());
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = material_style_metrics().spacings.spacing_12;
-        let open = open_choreography_icon();
-        if add_scene_icon_button(ui, open, true)
-            .on_hover_text(strings.open.as_str())
-            .clicked()
-        {
-            actions.push(ScenesAction::RequestOpenChoreography);
-        }
-        let save = save_choreography_icon();
-        if add_scene_icon_button(ui, save, state.can_save_choreo)
-            .on_hover_text(strings.save.as_str())
-            .clicked()
-        {
-            actions.push(ScenesAction::RequestSaveChoreography);
-        }
         let settings = navigate_settings_icon();
         if add_scene_icon_button(ui, settings, state.can_navigate_to_settings)
             .on_hover_text(strings.settings.as_str())

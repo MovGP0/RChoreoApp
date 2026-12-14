@@ -15,6 +15,11 @@ module for that feature.
 - Keep key normalization logic in `crates/choreo_components/src/i18n.rs`; do not duplicate
   snake-case to PascalCase conversion in feature modules.
 
+The toolbar, mode picker, Open and Save dialogs, file filters and file errors use the
+device language on native platforms and the browser language on the web. Regional tags
+such as de-AT use their base catalog. Unsupported languages use English. File names and
+extensions stay unchanged.
+
 ## Adding A New UI String
 
 1. Choose a descriptive `PascalCase` key, for example `SettingsThemeVariantLabel`.

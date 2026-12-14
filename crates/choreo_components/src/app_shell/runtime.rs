@@ -31,6 +31,11 @@ impl AppShellRuntime {
         }
     }
 
+    #[cfg(any(target_arch = "wasm32", target_os = "android", target_os = "ios"))]
+    pub(super) fn poll_documents(&self, context: &Context) {
+        self.main_page_runtime.poll_documents(context);
+    }
+
     pub fn tick_audio_runtime(&self) -> bool {
         self.main_page_runtime.tick_audio_runtime()
     }

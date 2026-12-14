@@ -1,6 +1,12 @@
 use choreo_i18n::translation;
 
 #[must_use]
+pub fn locale() -> &'static str {
+    static LOCALE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    LOCALE.get_or_init(choreo_i18n::detect_locale).as_str()
+}
+
+#[must_use]
 pub fn t(locale: &str, key: &str) -> String {
     translation(locale, key)
         .unwrap_or_else(|| panic!("Missing translation for locale '{locale}' and key '{key}'"))

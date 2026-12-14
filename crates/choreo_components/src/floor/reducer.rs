@@ -1198,7 +1198,7 @@ fn fit_svg_size(source_size: Option<(f64, f64)>, max_width: f64, max_height: f64
     (source_width * scale, source_height * scale)
 }
 
-fn svg_source_size_from_bytes(bytes: &[u8]) -> Option<(f64, f64)> {
+pub(crate) fn svg_source_size_from_bytes(bytes: &[u8]) -> Option<(f64, f64)> {
     let text = std::str::from_utf8(bytes).ok()?;
     if let Some(view_box) = svg_attribute(text, "viewBox") {
         let values = parse_svg_number_list(view_box.as_str());

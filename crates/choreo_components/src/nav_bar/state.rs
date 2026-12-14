@@ -1,23 +1,11 @@
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum InteractionMode {
-    View,
-    Move,
-    RotateAroundCenter,
-    RotateAroundDancer,
-    Scale,
-    LineOfSight,
-    BodyOrientation,
-    HeadPosition,
-    MovementSpline,
-}
+pub use crate::global::InteractionMode;
 
-pub const MODE_OPTIONS: [InteractionMode; 9] = [
+pub const MODE_OPTIONS: [InteractionMode; 8] = [
     InteractionMode::View,
     InteractionMode::Move,
     InteractionMode::RotateAroundCenter,
     InteractionMode::RotateAroundDancer,
     InteractionMode::Scale,
-    InteractionMode::LineOfSight,
     InteractionMode::BodyOrientation,
     InteractionMode::HeadPosition,
     InteractionMode::MovementSpline,

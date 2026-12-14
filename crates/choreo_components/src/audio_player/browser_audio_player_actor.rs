@@ -1,73 +1,85 @@
 use super::super::types::AudioPlayer;
 use super::super::types::AudioPlayerSample;
+use web_sys::HtmlAudioElement;
 
 pub(super) struct BrowserAudioPlayerActor {
-    sample: AudioPlayerSample,
+    audio: HtmlAudioElement,
+    balance: f64,
 }
 
 impl BrowserAudioPlayerActor {
-    #[must_use]
     pub(super) fn new(file_path: String) -> Self {
-        let duration = if file_path.trim().is_empty() {
-            0.0
-        } else {
-            1.0
-        };
+        let audio = HtmlAudioElement::new_with_src(&file_path).expect("audio element");
+        audio.set_preload("metadata");
         Self {
-            sample: AudioPlayerSample {
-                is_playing: false,
-                can_seek: duration > 0.0,
-                can_set_speed: true,
-                duration,
-                position: 0.0,
-                speed: 1.0,
-                volume: 1.0,
-                balance: 0.0,
-                loop_enabled: false,
-            },
+            audio,
+            balance: 0.0,
         }
+    }
+}
+
+impl Drop for BrowserAudioPlayerActor {
+    fn drop(&mut self) {
+        let _ = self.audio.pause();
+        let _ = self.audio.remove_attribute("src");
+        self.audio.load();
     }
 }
 
 impl AudioPlayer for BrowserAudioPlayerActor {
     fn sample(&self) -> AudioPlayerSample {
-        self.sample
+        let duration = self.audio.duration();
+        AudioPlayerSample {
+            is_playing: !self.audio.paused() && !self.audio.ended(),
+            can_seek: duration.is_finite() && duration > 0.0,
+            can_set_speed: true,
+            duration: if duration.is_finite() { duration } else { 0.0 },
+            position: self.audio.current_time(),
+            speed: self.audio.playback_rate(),
+            volume: self.audio.volume(),
+            balance: self.balance,
+            loop_enabled: self.audio.loop_(),
+        }
     }
 
     fn play(&mut self) {
-        self.sample.is_playing = true;
+        if let Ok(promise) = self.audio.play() {
+            wasm_bindgen_futures::spawn_local(async move {
+                if let Err(error) = wasm_bindgen_futures::JsFuture::from(promise).await {
+                    log::warn!("Browser could not start audio: {error:?}");
+                }
+            });
+        }
     }
 
     fn pause(&mut self) {
-        self.sample.is_playing = false;
+        let _ = self.audio.pause();
     }
 
     fn stop(&mut self) {
-        self.sample.is_playing = false;
-        self.sample.position = 0.0;
+        self.pause();
+        self.seek(0.);
     }
 
     fn seek(&mut self, position: f64) {
-        self.sample.position = if self.sample.duration > 0.0 {
-            position.clamp(0.0, self.sample.duration)
-        } else {
-            0.0
-        };
+        if position.is_finite() {
+            self.audio.set_current_time(position.max(0.));
+        }
     }
 
     fn set_speed(&mut self, speed: f64) {
-        self.sample.speed = speed.max(0.0);
+        self.audio.set_playback_rate(speed.clamp(0.25, 4.0));
     }
 
     fn set_volume(&mut self, volume: f64) {
-        self.sample.volume = volume.clamp(0.0, 1.0);
+        self.audio.set_volume(volume.clamp(0.0, 1.0));
     }
 
     fn set_balance(&mut self, balance: f64) {
-        self.sample.balance = balance.clamp(-1.0, 1.0);
+        self.balance = balance.clamp(-1., 1.);
     }
 
     fn set_loop(&mut self, loop_enabled: bool) {
-        self.sample.loop_enabled = loop_enabled;
+        self.audio.set_loop(loop_enabled);
     }
 }

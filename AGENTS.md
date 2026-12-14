@@ -200,6 +200,11 @@ See `docs/IssueTracking.md` for the current Beads workflow, JSONL export/import 
 
 If you encounter a compile error after a code change you did, keep a note here how to avoid the problem in the future:
 
+- When moving controls between panels, test that the previous panel excludes their actions. Integration tests compile some modules separately with dead code denied. Re-export dependencies such as i18n from the test crate root.
+- Handle errors from ZIP comment setters and entry name decoding. Both are fallible in zip 9.
+- In egui 0.37, discard the key returned by `insert_temp` when matching it against `remove`. Use `pub(super)` for helpers shared only by sibling UI modules.
+- When adding a platform-specific file module, include its target-gated exports and check each target separately. Desktop checks skip web and mobile modules.
+
 - Use double-hash raw strings for JSON fixtures containing hex colors so the color prefix cannot terminate the string.
 - When extracting viewport handlers, move their FloorAction and Point imports too. Unused imports fail the build.
 - When constructing egui 0.37 mouse wheel events in tests, include both the scroll phase and the input source.

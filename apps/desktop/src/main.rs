@@ -92,6 +92,8 @@ fn create_desktop_shell_host() -> AppShellStore {
 fn desktop_main_page_dependencies() -> ChoreoMainRuntimeDependencies {
     let mut dependencies = shell::default_main_page_dependencies();
     dependencies.action_handlers = ChoreoMainActionHandlers {
+        pick_save_path: Some(Rc::new(pick_save_path)),
+        pick_archive_path: Some(Rc::new(|| file_dialog("zip", false).pick_file())),
         pick_choreo_file: Some(Rc::new(pick_choreo_file)),
         pick_audio_path: Some(Rc::new(pick_audio_path)),
         pick_image_path: Some(Rc::new(pick_image_path)),
@@ -100,29 +102,48 @@ fn desktop_main_page_dependencies() -> ChoreoMainRuntimeDependencies {
     dependencies
 }
 
-fn pick_audio_path() -> Option<String> {
+fn file_dialog(extension: &str, save: bool) -> FileDialog {
+    let strings = choreo_components::nav_bar::translations::nav_bar_translations(
+        choreo_components::i18n::locale(),
+    );
+    let label = strings.file_label(extension);
+    let title = if save {
+        &strings.save_as
+    } else {
+        &strings.open_label
+    };
     FileDialog::new()
-        .set_title("Open audio file")
-        .add_filter("Audio", &["mp3"])
-        .add_filter("All files", &["*"])
+        .set_title(format!("{title} · {label}"))
+        .add_filter(label, &[extension])
+}
+
+fn pick_save_path(suggested: &Path) -> Option<std::path::PathBuf> {
+    let extension = suggested.extension()?.to_str()?;
+    let mut dialog =
+        file_dialog(extension, true).set_file_name(suggested.file_name()?.to_string_lossy());
+    if let Some(parent) = suggested.parent().filter(|p| p.is_dir()) {
+        dialog = dialog.set_directory(parent);
+    }
+    dialog.save_file()
+}
+
+fn pick_audio_path() -> Option<String> {
+    file_dialog("mp3", false)
+        .add_filter("*.*", &["*"])
         .pick_file()
         .map(|path| path.to_string_lossy().into_owned())
 }
 
 fn pick_image_path() -> Option<String> {
-    FileDialog::new()
-        .set_title("Open floor plan")
-        .add_filter("SVG", &["svg"])
-        .add_filter("All files", &["*"])
+    file_dialog("svg", false)
+        .add_filter("*.*", &["*"])
         .pick_file()
         .map(|path| path.to_string_lossy().into_owned())
 }
 
 fn pick_choreo_file() -> Option<OpenChoreoRequested> {
-    let path = FileDialog::new()
-        .set_title("Open choreography file")
-        .add_filter("Choreo", &["choreo"])
-        .add_filter("All files", &["*"])
+    let path = file_dialog("choreo", false)
+        .add_filter("*.*", &["*"])
         .pick_file()?;
     load_open_choreo_request_from_path(&path)
 }
@@ -162,6 +183,8 @@ mod desktop_open_choreo_spec {
     fn desktop_host_wires_open_choreo_handler() {
         let dependencies = desktop_main_page_dependencies();
         assert!(dependencies.action_handlers.pick_choreo_file.is_some());
+        assert!(dependencies.action_handlers.pick_save_path.is_some());
+        assert!(dependencies.action_handlers.pick_archive_path.is_some());
     }
 
     #[test]

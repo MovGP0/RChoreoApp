@@ -66,6 +66,8 @@ impl AppShellStore {
             return;
         }
 
+        #[cfg(any(target_arch = "wasm32", target_os = "android", target_os = "ios"))]
+        self.runtime.poll_documents(ui.ctx());
         let mut request_audio_repaint = self.runtime.tick_audio_runtime();
         let main_page_state = self.runtime.snapshot_main_page_state();
         self.runtime

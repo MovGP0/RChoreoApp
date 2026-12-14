@@ -22,12 +22,18 @@ fn view_model_with_senders_forwards_commands() {
         };
     }
 
+    let (save_sender, save_receiver) = channel();
+    let (open_choreo_sender, open_choreo_receiver) = channel();
     let (open_audio_sender, open_audio_receiver) = channel();
     let (open_image_sender, open_image_receiver) = channel();
     let (reset_sender, reset_receiver) = channel();
     let (mode_sender, mode_receiver) = channel();
 
     let senders = NavBarSenders {
+        open_archive_requested: channel().0,
+        save_current_requested: channel().0,
+        save_requested: save_sender,
+        open_choreo_requested: open_choreo_sender,
         open_audio_requested: open_audio_sender,
         open_image_requested: open_image_sender,
         reset_floor_viewport_requested: reset_sender,
@@ -36,6 +42,10 @@ fn view_model_with_senders_forwards_commands() {
 
     let mut view_model =
         choreo_components::nav_bar::view_model::NavBarViewModel::with_senders(senders);
+    view_model.dispatch(NavBarAction::SaveAs(
+        choreo_components::choreo_main::actions::SaveFormat::Archive,
+    ));
+    view_model.dispatch(NavBarAction::OpenChoreo);
     view_model.dispatch(NavBarAction::OpenAudio);
     view_model.dispatch(NavBarAction::OpenImage);
     view_model.dispatch(NavBarAction::ResetFloorViewport);
@@ -44,6 +54,11 @@ fn view_model_with_senders_forwards_commands() {
     });
 
     let mut errors = Vec::new();
+    assert_eq!(
+        save_receiver.try_recv().unwrap(),
+        choreo_components::choreo_main::actions::SaveFormat::Archive
+    );
+    check!(errors, open_choreo_receiver.try_recv().is_ok());
     check!(errors, open_audio_receiver.try_recv().is_ok());
     check!(errors, open_image_receiver.try_recv().is_ok());
     check!(errors, reset_receiver.try_recv().is_ok());

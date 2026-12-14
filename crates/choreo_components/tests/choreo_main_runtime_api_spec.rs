@@ -128,7 +128,8 @@ fn runtime_updates_dialog_and_interaction_mode_state() {
     runtime.show_dialog(ShowDialogCommand {
         content: Some("Confirm".to_string()),
     });
-    runtime.dispatch(ChoreoMainAction::SelectMode { index: 5 });
+    runtime.dispatch(ChoreoMainAction::SelectMode { index: 6 });
+    runtime.dispatch(ChoreoMainAction::SelectMode { index: 8 }); // Out of range, keep the current tool.
 
     let state = runtime.state();
     let state = state.borrow();
@@ -136,7 +137,12 @@ fn runtime_updates_dialog_and_interaction_mode_state() {
 
     check!(errors, state.is_dialog_open);
     check_eq!(errors, state.dialog_content.as_deref(), Some("Confirm"));
-    check_eq!(errors, state.interaction_mode, InteractionMode::LineOfSight);
+    check_eq!(
+        errors,
+        state.interaction_mode,
+        InteractionMode::HeadPosition
+    );
+    check_eq!(errors, state.selected_mode_index, 6);
 
     assert_no_errors(errors);
 }
@@ -250,6 +256,7 @@ fn floor_frame(
 struct SplineOverlay {
     handles: Vec<(egui::Pos2, egui::Color32)>,
     path_starts: Vec<egui::Pos2>,
+    labels: Vec<(String, egui::Pos2)>,
 }
 
 fn floor_overlay(
@@ -278,10 +285,15 @@ fn floor_overlay(
             egui::Shape::CubicBezier(curve) if !overlay.path_starts.contains(&curve.points[0]) => {
                 overlay.path_starts.push(curve.points[0]);
             }
-            egui::Shape::Text(t) => assert!(
-                !matches!(t.galley.text(), "B" | "C"),
-                "unexpected handle label"
-            ),
+            egui::Shape::Text(t) => {
+                overlay
+                    .labels
+                    .push((t.galley.text().to_owned(), t.pos + t.galley.size() * 0.5));
+                assert!(
+                    !matches!(t.galley.text(), "B" | "C"),
+                    "unexpected handle label"
+                );
+            }
             _ => {}
         }
     }
@@ -346,7 +358,7 @@ fn mouse_drag(
 
 #[test]
 fn mouse_tools_rotate_scale_and_aim_without_panning() {
-    for index in 2..=8 {
+    for index in 2..=7 {
         let (ctx, runtime) = mouse_fixture();
         runtime.dispatch(ChoreoMainAction::SelectMode { index });
         let floor = runtime.state().borrow().floor_state.clone();
@@ -375,8 +387,11 @@ fn mouse_tools_rotate_scale_and_aim_without_panning() {
             2 => assert!(points[0].y < -1. && points[1].y > 1.),
             3 => assert!(points[0].y < -1. && points[1].x == 2. && points[1].y == 0.),
             4 => assert!((points[0].x + 3.).abs() < 0.001 && (points[1].x - 3.).abs() < 0.001),
-            6 => assert_eq!(points[0].orientation, Some(0.)),
-            7 => assert_eq!(points[0].head_angle, Some(-90.)),
+            5 => assert_eq!(points[0].orientation, Some(0.)),
+            6 => assert_eq!(
+                (points[0].orientation, points[0].head_angle),
+                (Some(90.), Some(-90.))
+            ),
             _ => assert_eq!(points[0].x, -2.),
         }
     }
@@ -385,7 +400,7 @@ fn mouse_tools_rotate_scale_and_aim_without_panning() {
 #[test]
 fn mouse_spline_handles_follow_selection_and_cannot_be_dragged_while_hidden() {
     let (ctx, runtime) = mouse_fixture();
-    runtime.dispatch(ChoreoMainAction::SelectMode { index: 8 });
+    runtime.dispatch(ChoreoMainAction::SelectMode { index: 7 });
     let overlay = || floor_overlay(&ctx, &runtime, vec![]);
     let click = |pos| mouse_drag(&ctx, &runtime, pos, egui::Vec2::ZERO);
     let floor = runtime.state().borrow().floor_state.clone();
@@ -446,22 +461,188 @@ fn desktop_wheel(delta: f32) -> egui::Event {
     }
 }
 
+const MODE_BUTTON: egui::Pos2 = egui::pos2(524., 42.);
+const SAVE_BUTTON: egui::Pos2 = egui::pos2(704., 42.);
+const OPEN_BUTTON: egui::Pos2 = egui::pos2(764., 42.);
+
+fn localized(key: &str) -> &'static str {
+    choreo_i18n::translation(choreo_components::i18n::locale(), key)
+        .expect("translated picker text")
+}
+
+fn picker_label(ctx: &egui::Context, runtime: &ChoreoMainRuntime, label: &str) -> egui::Pos2 {
+    for _ in 0..3 {
+        floor_frame(ctx, runtime, vec![]);
+    }
+    let overlay = floor_overlay(ctx, runtime, vec![]);
+    overlay
+        .labels
+        .iter()
+        .find(|(text, _)| text == label)
+        .unwrap_or_else(|| panic!("missing {label} in {:?}", overlay.labels))
+        .1
+}
+
 #[test]
-fn mouse_dropdown_selects_spline_without_sending_input_to_the_floor() {
+fn mouse_mode_popup_shows_all_modes_and_dismisses_without_editing() {
+    let (ctx, runtime) = mouse_fixture();
+    let click = |p| mouse_drag(&ctx, &runtime, p, egui::Vec2::ZERO);
+    let initial = runtime.state().borrow().scene_models.clone();
+    let labels = || floor_overlay(&ctx, &runtime, vec![]).labels;
+    assert!(!labels().iter().any(|(s, _)| s == localized("ModeView")));
+    click(MODE_BUTTON);
+    picker_label(&ctx, &runtime, localized("ModeLabel"));
+    let open = labels();
+    for label in [
+        localized("ModeView"),
+        localized("ModeMove"),
+        localized("ModeRotateAroundCenter"),
+        localized("ModeRotateAroundDancer"),
+        localized("ModeScale"),
+        localized("ModeBodyOrientation"),
+        localized("ModeHeadPosition"),
+        localized("ModeMovementSpline"),
+    ] {
+        assert_eq!(
+            open.iter()
+                .filter(|(s, p)| s == label && p.y > 84. && p.y < 600.)
+                .count(),
+            1,
+            "{label}"
+        );
+    }
+    click(egui::pos2(50., 180.));
+    assert!(!labels().iter().any(|(s, _)| s == localized("ModeLabel")));
+    click(MODE_BUTTON);
+    picker_label(&ctx, &runtime, localized("ModeLabel"));
+    floor_frame(
+        &ctx,
+        &runtime,
+        vec![egui::Event::Key {
+            key: egui::Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        }],
+    );
+    assert!(!labels().iter().any(|(s, _)| s == localized("ModeLabel")));
+    assert_eq!(
+        runtime.state().borrow().interaction_mode,
+        InteractionMode::View
+    );
+    assert_eq!(runtime.state().borrow().scene_models, initial);
+}
+
+#[test]
+fn svg_picker_runs_only_once_when_the_user_chooses_a_file() {
+    let calls = Rc::new(std::cell::Cell::new(0));
+    let count = calls.clone();
+    let runtime = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies {
+        action_handlers: ChoreoMainActionHandlers {
+            pick_image_path: Some(Rc::new(move || {
+                count.set(count.get() + 1);
+                Some("plan.svg".to_owned())
+            })),
+            ..Default::default()
+        },
+        ..Default::default()
+    });
+    runtime.dispatch(ChoreoMainAction::RequestOpenImage {
+        file_path: String::new(),
+    });
+    assert_eq!(calls.get(), 1);
+    assert_eq!(
+        runtime.state().borrow().floor_state.svg_path.as_deref(),
+        Some("plan.svg")
+    );
+}
+
+#[test]
+fn toolbar_save_offers_choreography_and_archive_before_writing() {
+    let (ctx, runtime) = mouse_fixture();
+    let before = runtime.state().borrow().last_opened_choreo_file.clone();
+    mouse_drag(&ctx, &runtime, SAVE_BUTTON, egui::Vec2::ZERO);
+    picker_label(&ctx, &runtime, localized("ScenesSave"));
+    picker_label(&ctx, &runtime, localized("FileSaveAs"));
+    picker_label(&ctx, &runtime, localized("ChoreographySectionTitle"));
+    picker_label(&ctx, &runtime, localized("FileArchiveLabel"));
+    picker_label(&ctx, &runtime, ".zip");
+    picker_label(&ctx, &runtime, ".choreo");
+    mouse_drag(&ctx, &runtime, egui::pos2(48., 156.), egui::Vec2::ZERO);
+    assert_eq!(runtime.state().borrow().last_opened_choreo_file, before);
+}
+
+#[test]
+fn toolbar_folder_routes_each_choice_to_its_own_picker_once() {
+    let calls = Rc::new(RefCell::new(Vec::new()));
+    let record = |name| {
+        let calls = calls.clone();
+        move || {
+            calls.borrow_mut().push(name);
+        }
+    };
+    let choreo = record("choreo");
+    let music = record("mp3");
+    let floor = record("svg");
+    let runtime = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies {
+        action_handlers: ChoreoMainActionHandlers {
+            pick_choreo_file: Some(Rc::new(move || {
+                choreo();
+                None
+            })),
+            pick_audio_path: Some(Rc::new(move || {
+                music();
+                None
+            })),
+            pick_image_path: Some(Rc::new(move || {
+                floor();
+                Some("floor.svg".to_owned())
+            })),
+            ..Default::default()
+        },
+        ..Default::default()
+    });
+    let ctx = egui::Context::default();
+    let tap = |pos| floor_swipe(&ctx, &runtime, pos, egui::Vec2::ZERO);
+    for _ in 0..4 {
+        floor_frame(&ctx, &runtime, vec![]);
+    }
+    for (i, label) in [
+        localized("ChoreographySectionTitle"),
+        localized("OpenMusicLabel"),
+        localized("OpenFloorPlanLabel"),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        tap(OPEN_BUTTON);
+        let point = picker_label(&ctx, &runtime, label);
+        assert_eq!(calls.borrow().len(), i);
+        tap(point);
+        for _ in 0..3 {
+            floor_frame(&ctx, &runtime, vec![]);
+        }
+        assert!(
+            !floor_overlay(&ctx, &runtime, vec![])
+                .labels
+                .iter()
+                .any(|(s, _)| s == "Open")
+        );
+    }
+    assert_eq!(*calls.borrow(), ["choreo", "mp3", "svg"]);
+}
+
+#[test]
+fn mouse_mode_popup_selects_spline_without_sending_input_to_the_floor() {
     use egui::{pos2, vec2};
     let (ctx, runtime) = mouse_fixture();
     let click = |p| mouse_drag(&ctx, &runtime, p, egui::Vec2::ZERO);
     let frame = || floor_frame(&ctx, &runtime, vec![]);
     let matrix = || runtime.state().borrow().floor_state.transformation_matrix;
     let original = matrix();
-    click(pos2(460., 42.));
-    for _ in 0..5 {
-        frame();
-    }
-    assert!(egui::Popup::is_id_open(
-        &ctx,
-        egui::Id::unique("main_page_mode_dropdown").with("popup")
-    ));
+    click(MODE_BUTTON);
+    let spline = picker_label(&ctx, &runtime, localized("ModeMovementSpline"));
     floor_frame(
         &ctx,
         &runtime,
@@ -470,10 +651,7 @@ fn mouse_dropdown_selects_spline_without_sending_input_to_the_floor() {
             desktop_wheel(-8.),
         ],
     );
-    for _ in 0..42 {
-        frame();
-    }
-    click(pos2(460., 378.));
+    click(spline);
     let handles = frame();
     assert_eq!(
         runtime.state().borrow().interaction_mode,
@@ -532,7 +710,7 @@ fn mouse_background_pan_belongs_to_view_and_middle_button() {
     let before = matrix();
     let start = egui::pos2(150., 180.);
     let delta = egui::vec2(36., 24.);
-    runtime.dispatch(ChoreoMainAction::SelectMode { index: 8 });
+    runtime.dispatch(ChoreoMainAction::SelectMode { index: 7 });
     mouse_drag(&ctx, &runtime, start, delta);
     assert_eq!(matrix(), before);
     let button = |pos, pressed| egui::Event::PointerButton {
@@ -563,11 +741,11 @@ fn mouse_mode_switch_after_panning_keeps_the_same_view_and_releases_the_old_tool
     mouse_drag(&ctx, &runtime, egui::pos2(190., 200.), egui::vec2(36., 24.));
     let after = matrix();
     assert_ne!(before, after);
-    for mode in [8, 6, 8, 1, 0] {
+    for mode in [7, 5, 7, 1, 0] {
         runtime.dispatch(ChoreoMainAction::SelectMode { index: mode });
         assert!(floor_frame(&ctx, &runtime, vec![]).is_empty());
         assert_eq!(matrix(), after);
-        if mode == 8 {
+        if mode == 7 {
             let p = runtime.state().borrow().floor_state.rendered_positions[0].point;
             mouse_drag(
                 &ctx,
@@ -656,7 +834,7 @@ fn movement_spline_pinch_cancels_drag_and_preserves_quadratic() {
     .unwrap();
     let runtime = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies::default());
     runtime.route_external_file_path(&file.path().to_string_lossy());
-    runtime.dispatch(ChoreoMainAction::SelectMode { index: 8 });
+    runtime.dispatch(ChoreoMainAction::SelectMode { index: 7 });
     let ctx = egui::Context::default();
     let frame = |events| floor_frame(&ctx, &runtime, events);
     for _ in 0..4 {
@@ -754,17 +932,16 @@ fn movement_spline_touch_edits_survive_pan_zoom_and_save() {
         }
     };
     settle();
-    tap(pos2(460., 42.));
-    settle();
-    swipe(pos2(460., 350.), vec2(0., -220.));
-    for _ in 0..60 {
-        frame();
-    }
-    tap(pos2(460., 378.));
+    tap(MODE_BUTTON);
+    tap(picker_label(
+        &ctx,
+        &runtime,
+        localized("ModeMovementSpline"),
+    ));
     settle();
     assert_eq!(
         runtime.state().borrow().selected_mode_index,
-        8,
+        7,
         "select Movement spline by touch"
     );
     assert!(frame().is_empty());
@@ -903,27 +1080,15 @@ fn touch_drag_and_double_tap_edit_only_the_active_dancer_angle() {
     };
     let swipe = |start, delta| floor_swipe(&context, &runtime, start, delta);
     settle();
-    let open_modes = || {
-        swipe(pos2(460.0, 42.0), egui::Vec2::ZERO);
-        settle();
-        assert!(
-            egui::Popup::is_id_open(
-                &context,
-                egui::Id::unique("main_page_mode_dropdown").with("popup")
-            ),
-            "a finger tap should open the edit modes"
-        );
+    let choose_mode = |label| {
+        swipe(MODE_BUTTON, egui::Vec2::ZERO);
+        swipe(picker_label(&context, &runtime, label), egui::Vec2::ZERO);
     };
-    open_modes();
-    swipe(pos2(460.0, 350.0), egui::vec2(0.0, -180.0));
-    for _ in 0..60 {
-        frame(Vec::new());
-    }
-    swipe(pos2(460.0, 268.0), egui::Vec2::ZERO);
+    choose_mode(localized("ModeBodyOrientation"));
     settle();
     assert_eq!(
         runtime.state().borrow().selected_mode_index,
-        6,
+        5,
         "select body by touch"
     );
     let point = runtime.state().borrow().floor_state.rendered_positions[0].point;
@@ -938,12 +1103,11 @@ fn touch_drag_and_double_tap_edit_only_the_active_dancer_angle() {
     let mut errors = Vec::new();
     gesture(egui::vec2(-80.0, 0.0));
     check_eq!(errors, angles(), (Some(90.0), None::<f64>));
-    open_modes();
-    swipe(pos2(460.0, 322.0), egui::Vec2::ZERO);
+    choose_mode(localized("ModeHeadPosition"));
     settle();
     assert_eq!(
         runtime.state().borrow().selected_mode_index,
-        7,
+        6,
         "select head by touch"
     );
     // Chest faces screen left. Aim behind either shoulder.
@@ -972,8 +1136,7 @@ fn touch_drag_and_double_tap_edit_only_the_active_dancer_angle() {
     check_eq!(errors, angles(), (Some(90.0), None::<f64>));
     gesture(egui::vec2(-80.0, 0.0));
     check_eq!(errors, angles(), (Some(90.0), Some(0.0)));
-    open_modes();
-    swipe(pos2(460.0, 268.0), egui::Vec2::ZERO);
+    choose_mode(localized("ModeBodyOrientation"));
     settle();
     tap();
     tap();
@@ -1483,4 +1646,409 @@ fn wait_until(timeout: Duration, interval: Duration, mut predicate: impl FnMut()
         thread::sleep(interval);
     }
     predicate()
+}
+
+#[test]
+fn toolbar_save_as_bundles_current_edits_and_available_media_without_changing_the_source() {
+    use std::io::Read;
+    let base = tempfile::tempdir().unwrap();
+    let source = base.path().join("Original.choreo");
+    let original = r#"{"Floor":{},"Roles":[],"Dancers":[],"Settings":{"MusicPathAbsolute":"Z:/missing/sound.mp3","MusicPathRelative":"sound.mp3"},"Scenes":[{"Name":"Start","Timestamp":"0","Positions":[]}]}"#;
+    fs::write(&source, original).unwrap();
+    let folder = base.path().join("export");
+    fs::create_dir(&folder).unwrap();
+    let dest = folder.clone();
+    let runtime = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies {
+        action_handlers: ChoreoMainActionHandlers {
+            pick_save_path: Some(Rc::new(move |suggested| {
+                assert_eq!(
+                    suggested.file_stem(),
+                    Some(std::ffi::OsStr::new("Original"))
+                );
+                Some(
+                    dest.join("Show")
+                        .with_extension(suggested.extension().unwrap()),
+                )
+            })),
+            ..Default::default()
+        },
+        ..Default::default()
+    });
+    runtime.route_external_file_path(source.to_str().unwrap());
+    runtime.dispatch(ChoreoMainAction::ChoreographySettingsAction(
+        ChoreographySettingsAction::UpdateName("Edited".into()),
+    ));
+    fs::write(base.path().join("sound.mp3"), b"music").unwrap();
+    let svg = base.path().join("Saal ä.svg");
+    fs::write(&svg, b"<svg/>").unwrap();
+    runtime.dispatch(ChoreoMainAction::RequestOpenImage {
+        file_path: svg.to_string_lossy().into_owned(),
+    });
+    let ctx = egui::Context::default();
+    let tap = |pos| floor_swipe(&ctx, &runtime, pos, egui::Vec2::ZERO);
+    let save = |label| {
+        for _ in 0..4 {
+            floor_frame(&ctx, &runtime, vec![]);
+        }
+        tap(SAVE_BUTTON);
+        tap(picker_label(&ctx, &runtime, label));
+    };
+    save(localized("FileArchiveLabel"));
+    assert_eq!(
+        runtime.state().borrow().last_opened_choreo_file.as_deref(),
+        source.to_str()
+    );
+    let mut zip = zip::ZipArchive::new(fs::File::open(folder.join("Show.zip")).unwrap()).unwrap();
+    assert_eq!(zip.len(), 3);
+    let mut json = String::new();
+    zip.by_name("Show.choreo")
+        .unwrap()
+        .read_to_string(&mut json)
+        .unwrap();
+    let model = ChoreographyModelMapper.map_to_model(&import(&json).unwrap());
+    assert_eq!(model.name, "Edited");
+    assert_eq!(model.settings.music_path_absolute, None);
+    assert_eq!(
+        model.settings.music_path_relative.as_deref(),
+        Some("sound.mp3")
+    );
+    for (name, expected) in [("sound.mp3", "music"), ("Saal ä.svg", "<svg/>")] {
+        let mut bytes = Vec::new();
+        zip.by_name(name).unwrap().read_to_end(&mut bytes).unwrap();
+        assert_eq!(bytes, expected.as_bytes());
+    }
+    let transferred = tempfile::tempdir().unwrap();
+    let bundle = transferred.path().join("received.zip");
+    fs::copy(folder.join("Show.zip"), &bundle).unwrap();
+    let location = bundle.clone();
+    let other = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies {
+        action_handlers: ChoreoMainActionHandlers {
+            pick_archive_path: Some(Rc::new(move || Some(location.clone()))),
+            ..Default::default()
+        },
+        ..Default::default()
+    });
+    let display = egui::Context::default();
+    for _ in 0..4 {
+        floor_frame(&display, &other, vec![]);
+    }
+    mouse_drag(&display, &other, OPEN_BUTTON, egui::Vec2::ZERO);
+    let at = picker_label(&display, &other, localized("FileArchiveLabel"));
+    mouse_drag(&display, &other, at, egui::Vec2::ZERO);
+    let media = {
+        let state = other.state();
+        let state = state.borrow();
+        assert_eq!(state.last_opened_choreo_file.as_deref(), bundle.to_str());
+        assert_eq!(state.choreography_settings_state.name, "Edited");
+        let song = state
+            .audio_player_state
+            .last_opened_audio_file_path
+            .as_ref()
+            .unwrap();
+        assert_eq!(fs::read(song).unwrap(), b"music");
+        assert_ne!(Path::new(song), base.path().join("sound.mp3"));
+        assert_eq!(
+            fs::read(state.floor_state.svg_path.as_ref().unwrap()).unwrap(),
+            b"<svg/>"
+        );
+        song.clone()
+    };
+    other.dispatch(ChoreoMainAction::ChoreographySettingsAction(
+        ChoreographySettingsAction::UpdateName("Saved inside ZIP".into()),
+    ));
+    mouse_drag(&display, &other, SAVE_BUTTON, egui::Vec2::ZERO);
+    let at = picker_label(&display, &other, "received.zip");
+    mouse_drag(&display, &other, at, egui::Vec2::ZERO);
+    let mut reopened = zip::ZipArchive::new(fs::File::open(&bundle).unwrap()).unwrap();
+    assert_eq!(reopened.len(), 3);
+    let mut current = String::new();
+    reopened
+        .by_name("Show.choreo")
+        .unwrap()
+        .read_to_string(&mut current)
+        .unwrap();
+    assert_eq!(
+        ChoreographyModelMapper
+            .map_to_model(&import(&current).unwrap())
+            .name,
+        "Saved inside ZIP"
+    );
+    drop(other);
+    assert!(!Path::new(&media).exists());
+    save(localized("ChoreographySectionTitle"));
+    let saved = folder.join("Show.choreo");
+    assert_eq!(
+        runtime.state().borrow().last_opened_choreo_file.as_deref(),
+        saved.to_str()
+    );
+    let model =
+        ChoreographyModelMapper.map_to_model(&import(&fs::read_to_string(saved).unwrap()).unwrap());
+    assert_eq!(model.name, "Edited");
+    assert_eq!(
+        model.settings.music_path_absolute.as_deref(),
+        base.path().join("sound.mp3").to_str()
+    );
+    assert_eq!(fs::read_to_string(source).unwrap(), original);
+}
+
+#[test]
+fn archive_omits_missing_media_and_save_cancellation_is_a_no_op() {
+    use choreo_components::choreo_main::actions::SaveFormat;
+    let base = tempfile::tempdir().unwrap();
+    let source = base.path().join("No media.choreo");
+    fs::write(&source,r#"{"Floor":{},"Roles":[],"Dancers":[],"Settings":{"MusicPathRelative":"missing.mp3"},"Scenes":[]}"#).unwrap();
+    let archive = base.path().join("No media.zip");
+    let output = archive.clone();
+    let runtime = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies {
+        action_handlers: ChoreoMainActionHandlers {
+            pick_save_path: Some(Rc::new(move |name| {
+                (name.extension().unwrap() == "zip").then(|| output.clone())
+            })),
+            ..Default::default()
+        },
+        ..Default::default()
+    });
+    runtime.route_external_file_path(source.to_str().unwrap());
+    let before = runtime.state().borrow().clone();
+    runtime.dispatch(ChoreoMainAction::SaveAs(SaveFormat::Choreography));
+    assert_eq!(*runtime.state().borrow(), before);
+    runtime.dispatch(ChoreoMainAction::SaveAs(SaveFormat::Archive));
+    let zip = zip::ZipArchive::new(fs::File::open(&archive).unwrap()).unwrap();
+    assert_eq!(zip.len(), 1);
+    drop(zip);
+    let other = ChoreoMainRuntime::new(Default::default());
+    other.route_external_file_path(archive.to_str().unwrap());
+    assert_eq!(
+        other.state().borrow().last_opened_choreo_file.as_deref(),
+        archive.to_str()
+    );
+    assert!(
+        other
+            .state()
+            .borrow()
+            .audio_player_state
+            .last_opened_audio_file_path
+            .is_none()
+    );
+    assert!(other.state().borrow().floor_state.svg_path.is_none());
+    for (name, bytes) in [("added.mp3", "audio"), ("added.svg", "<svg/>")] {
+        let media = base.path().join(name);
+        fs::write(&media, bytes).unwrap();
+        other.route_external_file_path(media.to_str().unwrap());
+        other.dispatch(ChoreoMainAction::RequestSaveChoreo);
+        assert!(!other.state().borrow().is_dialog_open);
+    }
+    let mut updated = zip::ZipArchive::new(fs::File::open(&archive).unwrap()).unwrap();
+    assert_eq!(updated.len(), 3);
+    assert!(updated.by_name("added.mp3").is_ok());
+    assert!(updated.by_name("added.svg").is_ok());
+    assert_eq!(
+        runtime.state().borrow().last_opened_choreo_file.as_deref(),
+        source.to_str()
+    );
+}
+
+#[test]
+fn invalid_archives_keep_the_active_choreography() {
+    use std::io::Write;
+    let dir = tempfile::tempdir().unwrap();
+    let (_ctx, runtime) = mouse_fixture();
+    let before = runtime.state().borrow().scene_models.clone();
+    for names in [
+        vec!["../bad.choreo"],
+        vec!["a.choreo", "b.choreo"],
+        vec!["music.mp3"],
+    ] {
+        let path = dir.path().join("bad.zip");
+        let mut writer = zip::ZipWriter::new(fs::File::create(&path).unwrap());
+        for name in names {
+            writer
+                .start_file(name, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            writer
+                .write_all(br#"{"Floor":{},"Roles":[],"Dancers":[],"Settings":{},"Scenes":[]}"#)
+                .unwrap();
+        }
+        drop(writer.finish().unwrap());
+        runtime.route_external_file_path(path.to_str().unwrap());
+        assert!(runtime.state().borrow().is_dialog_open);
+        assert_eq!(
+            runtime.state().borrow().dialog_content.as_deref(),
+            Some(localized("FileOpenFailed"))
+        );
+        assert_eq!(runtime.state().borrow().scene_models, before);
+        runtime.dispatch(ChoreoMainAction::HideDialog);
+    }
+}
+
+#[test]
+fn command_s_writes_only_the_opened_choreography() {
+    let source = create_temp_file("choreo");
+    fs::write(
+        source.path(),
+        r#"{"Floor":{},"Roles":[],"Dancers":[],"Settings":{},"Scenes":[]}"#,
+    )
+    .unwrap();
+    let runtime = ChoreoMainRuntime::new(Default::default());
+    runtime.route_external_file_path(source.path().to_str().unwrap());
+    runtime.dispatch(ChoreoMainAction::ChoreographySettingsAction(
+        ChoreographySettingsAction::UpdateName("Keyboard save".into()),
+    ));
+    let ctx = egui::Context::default();
+    for _ in 0..4 {
+        floor_frame(&ctx, &runtime, vec![]);
+    }
+    floor_frame(
+        &ctx,
+        &runtime,
+        vec![egui::Event::Key {
+            key: egui::Key::S,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::COMMAND,
+        }],
+    );
+    let saved = import(&fs::read_to_string(source.path()).unwrap()).unwrap();
+    assert_eq!(saved.name, "Keyboard save");
+    assert!(!source.path().with_extension("zip").exists());
+}
+
+#[test]
+fn opening_a_new_choreography_drops_the_old_music_before_export() {
+    let source = create_temp_file("choreo");
+    fs::write(
+        source.path(),
+        r#"{"Floor":{},"Roles":[],"Dancers":[],"Settings":{},"Scenes":[]}"#,
+    )
+    .unwrap();
+    let runtime = ChoreoMainRuntime::new(Default::default());
+    runtime.route_external_file_path("previous.mp3");
+    assert!(
+        runtime
+            .state()
+            .borrow()
+            .audio_player_state
+            .last_opened_audio_file_path
+            .is_some()
+    );
+    runtime.route_external_file_path(source.path().to_str().unwrap());
+    assert!(
+        runtime
+            .state()
+            .borrow()
+            .audio_player_state
+            .last_opened_audio_file_path
+            .is_none()
+    );
+}
+
+#[test]
+fn regular_zip_save_preserves_unrelated_files() {
+    use std::io::{Read, Write};
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("show.zip");
+    let mut writer = zip::ZipWriter::new(fs::File::create(&path).unwrap());
+    let options = zip::write::SimpleFileOptions::default();
+    writer.start_file("show.choreo", options).unwrap();
+    writer
+        .write_all(br#"{"Floor":{},"Roles":[],"Dancers":[],"Settings":{},"Scenes":[]}"#)
+        .unwrap();
+    writer.start_file("notes/figures.md", options).unwrap();
+    writer.write_all(b"Quickstep").unwrap();
+    drop(writer.finish().unwrap());
+    let runtime = ChoreoMainRuntime::new(Default::default());
+    runtime.route_external_file_path(path.to_str().unwrap());
+    runtime.dispatch(ChoreoMainAction::RequestSaveChoreo);
+    assert!(!runtime.state().borrow().is_dialog_open);
+    let mut saved = zip::ZipArchive::new(fs::File::open(&path).unwrap()).unwrap();
+    let mut notes = String::new();
+    saved
+        .by_name("notes/figures.md")
+        .unwrap()
+        .read_to_string(&mut notes)
+        .unwrap();
+    assert_eq!(notes, "Quickstep");
+}
+
+#[test]
+fn regular_zip_save_keeps_original_entries_until_each_asset_is_replaced() {
+    use std::io::{Read, Write};
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("renamed.zip");
+    let mut writer = zip::ZipWriter::new(fs::File::create(&path).unwrap());
+    writer.set_comment("Practice").unwrap();
+    let options = zip::write::SimpleFileOptions::default();
+    writer.start_file("set/original.choreo", options).unwrap();
+    writer
+        .write_all(br#"{"Floor":{},"Roles":[],"Dancers":[],"Settings":{},"Scenes":[]}"#)
+        .unwrap();
+    writer
+        .start_file(
+            "set/media/song.MP3",
+            options.compression_method(zip::CompressionMethod::Deflated),
+        )
+        .unwrap();
+    writer.write_all(b"original song").unwrap();
+    writer
+        .start_file(
+            "set/floor.svg",
+            options.compression_method(zip::CompressionMethod::Stored),
+        )
+        .unwrap();
+    writer.write_all(b"<svg/>").unwrap();
+    drop(writer.finish().unwrap());
+    let runtime = ChoreoMainRuntime::new(Default::default());
+    runtime.route_external_file_path(path.to_str().unwrap());
+    runtime.dispatch(ChoreoMainAction::ChoreographySettingsAction(
+        ChoreographySettingsAction::UpdateName("Edited".into()),
+    ));
+    let verify = |music: &str, song: &str, floor: &str, svg: &str| {
+        runtime.dispatch(ChoreoMainAction::RequestSaveChoreo);
+        assert!(!runtime.state().borrow().is_dialog_open);
+        let mut zip = zip::ZipArchive::new(fs::File::open(&path).unwrap()).unwrap();
+        assert_eq!(zip.comment(), b"Practice");
+        assert_eq!(zip.len(), 3);
+        let mut read = |name: &str| {
+            let mut value = String::new();
+            zip.by_name(name)
+                .unwrap()
+                .read_to_string(&mut value)
+                .unwrap();
+            value
+        };
+        let model =
+            ChoreographyModelMapper.map_to_model(&import(&read("set/original.choreo")).unwrap());
+        assert_eq!(model.name, "Edited");
+        assert_eq!(model.settings.music_path_relative.as_deref(), Some(music));
+        assert_eq!(read(&format!("set/{music}")), song);
+        assert_eq!(read(&format!("set/{floor}")), svg);
+        if music.ends_with(".MP3") {
+            assert_eq!(
+                zip.by_name("set/media/song.MP3").unwrap().compression(),
+                zip::CompressionMethod::Deflated
+            );
+        }
+        if floor == "floor.svg" {
+            assert_eq!(
+                zip.by_name("set/floor.svg").unwrap().compression(),
+                zip::CompressionMethod::Stored
+            );
+        }
+    };
+    verify("media/song.MP3", "original song", "floor.svg", "<svg/>");
+    let replacement = dir.path().join("new.mp3");
+    fs::write(&replacement, "replacement").unwrap();
+    runtime.route_external_file_path(replacement.to_str().unwrap());
+    verify("media/new.mp3", "replacement", "floor.svg", "<svg/>");
+    fs::write(&replacement, "edited outside the app").unwrap();
+    let plan = dir.path().join("stage.svg");
+    fs::write(&plan, "<svg>stage</svg>").unwrap();
+    runtime.route_external_file_path(plan.to_str().unwrap());
+    verify(
+        "media/new.mp3",
+        "replacement",
+        "stage.svg",
+        "<svg>stage</svg>",
+    );
 }

@@ -193,8 +193,8 @@ fn mode_labels_map_to_translation_keys() {
     check_eq!(errors, mode_label(InteractionMode::Scale), "ModeScale");
     check_eq!(
         errors,
-        mode_label(InteractionMode::LineOfSight),
-        "ModeLineOfSight"
+        mode_label(InteractionMode::HeadPosition),
+        "ModeHeadPosition"
     );
 
     assert!(
@@ -205,7 +205,7 @@ fn mode_labels_map_to_translation_keys() {
 }
 
 #[test]
-fn mode_selector_uses_original_top_bar_size_tokens() {
+fn mode_selector_uses_a_square_touch_target() {
     let mut errors = Vec::new();
     macro_rules! check_eq {
         ($errors:expr, $left:expr, $right:expr) => {
@@ -221,8 +221,8 @@ fn mode_selector_uses_original_top_bar_size_tokens() {
         };
     }
 
-    check_eq!(errors, mode_selector_width_token(), 180.0);
-    check_eq!(errors, mode_selector_height_token(), 56.0);
+    check_eq!(errors, mode_selector_width_token(), 48.0);
+    check_eq!(errors, mode_selector_height_token(), 48.0);
 
     assert!(
         errors.is_empty(),
@@ -242,7 +242,6 @@ fn nav_bar_exposes_all_mode_options_in_order() {
             "Rotate around center",
             "Rotate around dancer",
             "Scale",
-            "Line of sight",
             "Body orientation",
             "Head position",
             "Movement spline",
@@ -259,7 +258,14 @@ fn nav_bar_top_bar_actions_keep_expected_order() {
     check_eq!(
         errors,
         action_button_tokens(&state),
-        ["menu", "edit", "home", "image", "play_circle"]
+        [
+            "menu",
+            "EyeOutline",
+            "settings",
+            "fit_to_screen",
+            "save",
+            "folder_open"
+        ]
     );
 
     assert_no_errors(errors);
@@ -272,37 +278,29 @@ fn nav_bar_action_icons_map_to_distinct_svg_sources() {
         [
             "bytes://top_bar/settings.svg",
             "bytes://top_bar/home.svg",
-            "bytes://top_bar/image.svg",
-            "bytes://top_bar/audio.svg",
+            "bytes://top_bar/save.svg",
+            "bytes://top_bar/open.svg",
         ]
     );
 }
 
 #[test]
-fn nav_bar_mode_dropdown_popup_renders_all_labels() {
-    let state = NavBarState::default();
-    let context = egui::Context::default();
-    let mut closed_output = context.run_ui(egui::RawInput::default(), |root| {
-        egui::CentralPanel::default().show(root, |ui| {
-            ui.set_width(1280.0);
-            let _ = crate::nav_bar::nav_bar_component::ui::draw(ui, &state);
-        });
-    });
-    closed_output.textures_delta.clear();
-
-    egui::Popup::open_id(
-        &context,
-        egui::Id::unique("nav_bar_mode_dropdown").with("popup"),
-    );
-    let mut open_output = context.run_ui(egui::RawInput::default(), |root| {
-        egui::CentralPanel::default().show(root, |ui| {
-            ui.set_width(1280.0);
-            let _ = crate::nav_bar::nav_bar_component::ui::draw(ui, &state);
-        });
-    });
-    open_output.textures_delta.clear();
-
-    assert!(open_output.shapes.len() > closed_output.shapes.len());
+fn mode_icons_follow_the_selected_tool_and_are_distinct() {
+    let mut icons = std::collections::HashSet::new();
+    for &mode in crate::nav_bar::nav_bar_component::state::all_modes() {
+        let state = NavBarState {
+            selected_mode: mode,
+            ..Default::default()
+        };
+        let name = action_button_tokens(&state)[1];
+        assert!(icons.insert(name));
+        assert!(
+            material3::icons::asset_icon(name)
+                .unwrap()
+                .svg
+                .contains("<path")
+        );
+    }
 }
 
 #[test]

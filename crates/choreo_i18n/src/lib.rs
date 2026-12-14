@@ -83,7 +83,7 @@ fn system_locale() -> Option<String> {
 
 #[cfg(target_arch = "wasm32")]
 fn system_locale() -> Option<String> {
-    None
+    web_sys::window()?.navigator().language()
 }
 
 fn find_locale(locale: &str) -> Option<&'static str> {

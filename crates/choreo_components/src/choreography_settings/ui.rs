@@ -33,7 +33,6 @@ use super::actions::UpdateSelectedSceneAction;
 use super::state::ChoreographySettingsState;
 use super::translations::ChoreographySettingsTranslations;
 
-const DEFAULT_LOCALE: &str = "en";
 pub const GRID_RESOLUTION_DROPDOWN_ID: &str = "choreography_settings_grid_resolution_dropdown";
 
 #[must_use]
@@ -48,7 +47,7 @@ pub fn transparency_percentage_text(transparency: f64) -> String {
 
 pub fn draw(ui: &mut Ui, state: &ChoreographySettingsState) -> Vec<ChoreographySettingsAction> {
     let mut actions: Vec<ChoreographySettingsAction> = Vec::new();
-    let locale = DEFAULT_LOCALE;
+    let locale = crate::i18n::locale();
     let section_titles = settings_section_titles(locale);
 
     MaterialScrollArea::vertical()

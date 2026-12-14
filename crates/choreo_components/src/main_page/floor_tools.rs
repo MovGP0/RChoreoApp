@@ -44,8 +44,7 @@ pub(super) fn edit(
         InteractionMode::Move
         | InteractionMode::RotateAroundCenter
         | InteractionMode::RotateAroundDancer
-        | InteractionMode::Scale
-        | InteractionMode::LineOfSight => {
+        | InteractionMode::Scale => {
             actions.extend(position_gesture(ui, response, state));
         }
         InteractionMode::View | InteractionMode::MovementSpline => {}
@@ -113,12 +112,6 @@ fn position_gesture(
         }
     })??;
     let cursor = response.interact_pointer_pos()?;
-    if mode == InteractionMode::LineOfSight {
-        let p = floor.rendered_positions.get(position_index)?.point;
-        let origin = rect.min + egui::vec2(p.x as f32, p.y as f32);
-        painter.arrow(origin, cursor - origin, stroke);
-        return None;
-    }
     let end = world(local(cursor));
     if response.drag_stopped() {
         return Some(ChoreoMainAction::TransformDancers {

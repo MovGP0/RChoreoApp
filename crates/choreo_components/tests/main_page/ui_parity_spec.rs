@@ -147,16 +147,16 @@ fn ui_parity_spec() {
         spec.it("exposes all mode labels", |_| {
             let mut errors = Vec::new();
 
-            check_eq!(errors, mode_count(), 9);
-            check_eq!(errors, mode_label(0), "View");
-            check_eq!(errors, mode_label(1), "Move");
-            check_eq!(errors, mode_label(2), "Rotate around center");
-            check_eq!(errors, mode_label(3), "Rotate around dancer");
-            check_eq!(errors, mode_label(4), "Scale");
-            check_eq!(errors, mode_label(5), "Line of sight");
-            check_eq!(errors, mode_label(6), "Body orientation");
-            check_eq!(errors, mode_label(7), "Head position");
-            check_eq!(errors, mode_label(8), "Movement spline");
+            check_eq!(errors, mode_count(), 8);
+            let locale = choreo_components::i18n::locale();
+            let strings = choreo_components::nav_bar::translations::nav_bar_translations(locale);
+            for (index, &mode) in choreo_components::nav_bar::state::all_modes()
+                .iter()
+                .enumerate()
+            {
+                let expected = choreo_components::nav_bar::translations::mode_text(&strings, mode);
+                check_eq!(errors, mode_label(index as i32), expected);
+            }
 
             assert_no_errors(errors);
         });
@@ -200,10 +200,10 @@ fn ui_parity_spec() {
 
             check_eq!(errors, nav_icon_name(false), "menu");
             check_eq!(errors, nav_icon_name(true), "close");
-            check_eq!(errors, top_bar_settings_icon_name(), "edit");
-            check_eq!(errors, home_icon_name(), "home");
-            check_eq!(errors, open_image_icon_name(), "image");
-            check_eq!(errors, open_audio_icon_name(), "play_circle");
+            check_eq!(errors, top_bar_settings_icon_name(), "settings");
+            check_eq!(errors, home_icon_name(), "fit_to_screen");
+            check_eq!(errors, open_image_icon_name(), "floor_plan");
+            check_eq!(errors, open_audio_icon_name(), "file_music");
 
             assert_no_errors(errors);
         });
@@ -215,12 +215,26 @@ fn ui_parity_spec() {
             check_eq!(
                 errors,
                 top_bar_action_icon_tokens(false),
-                ["menu", "edit", "home", "image", "play_circle"]
+                [
+                    "menu",
+                    "EyeOutline",
+                    "settings",
+                    "fit_to_screen",
+                    "save",
+                    "folder_open"
+                ]
             );
             check_eq!(
                 errors,
                 top_bar_action_icon_tokens(true),
-                ["close", "edit", "home", "image", "play_circle"]
+                [
+                    "close",
+                    "EyeOutline",
+                    "settings",
+                    "fit_to_screen",
+                    "save",
+                    "folder_open"
+                ]
             );
 
             assert_no_errors(errors);
@@ -235,8 +249,8 @@ fn ui_parity_spec() {
                 [
                     "bytes://top_bar/settings.svg",
                     "bytes://top_bar/home.svg",
-                    "bytes://top_bar/image.svg",
-                    "bytes://top_bar/audio.svg",
+                    "bytes://top_bar/save.svg",
+                    "bytes://top_bar/open.svg",
                 ]
             );
 
@@ -256,7 +270,6 @@ fn ui_parity_spec() {
                     "Rotate around center",
                     "Rotate around dancer",
                     "Scale",
-                    "Line of sight",
                     "Body orientation",
                     "Head position",
                     "Movement spline",

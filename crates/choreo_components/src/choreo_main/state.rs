@@ -17,24 +17,12 @@ pub enum MainContent {
     Dancers,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum InteractionMode {
-    #[default]
-    View,
-    Move,
-    RotateAroundCenter,
-    RotateAroundDancer,
-    Scale,
-    LineOfSight,
-    BodyOrientation,
-    HeadPosition,
-    MovementSpline,
-}
+pub use crate::global::InteractionMode;
 
 impl InteractionMode {
     #[must_use]
     pub const fn edits_keyframe(self) -> bool {
-        !matches!(self, Self::View | Self::LineOfSight)
+        !matches!(self, Self::View)
     }
 
     #[must_use]

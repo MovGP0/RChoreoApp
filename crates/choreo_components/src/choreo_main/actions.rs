@@ -15,9 +15,16 @@ pub struct OpenChoreoRequested {
     pub contents: String,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SaveFormat {
+    Choreography,
+    Archive,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SaveChoreoRequested {
-    pub file_path: String,
+pub enum SaveChoreoRequested {
+    Current(String),
+    As(SaveFormat),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -68,8 +75,10 @@ pub enum ChoreoMainAction {
         content: Option<String>,
     },
     HideDialog,
+    RequestOpenArchive,
     RequestOpenChoreo(OpenChoreoRequested),
     RequestSaveChoreo,
+    SaveAs(SaveFormat),
     RequestOpenAudio(OpenAudioRequested),
     RequestOpenImage {
         file_path: String,
@@ -136,6 +145,8 @@ impl ChoreoMainAction {
             | Self::NavigateToDancers
             | Self::ShowDialog { .. }
             | Self::HideDialog
+            | Self::SaveAs(_)
+            | Self::RequestOpenArchive
             | Self::RequestOpenChoreo(_)
             | Self::RequestSaveChoreo
             | Self::RequestOpenAudio(_)
@@ -204,6 +215,8 @@ impl ChoreoMainAction {
             | Self::CloseSettings
             | Self::SelectMode { .. }
             | Self::ResetFloorViewport
+            | Self::SaveAs(_)
+            | Self::RequestOpenArchive
             | Self::RequestOpenChoreo(_)
             | Self::RequestOpenAudio(_)
             | Self::RequestOpenImage { .. }

@@ -2,8 +2,6 @@
 use super::create_state;
 use super::ui::navigate_dancers_icon;
 use super::ui::navigate_settings_icon;
-use super::ui::open_choreography_icon;
-use super::ui::save_choreography_icon;
 use super::ui::scene_add_after_icon;
 use super::ui::scene_add_before_icon;
 use super::ui::scene_delete_icon;
@@ -65,8 +63,6 @@ fn scene_pane_action_flow_matches_original_controls_and_caps() {
             },
             ScenesAction::InsertScene { insert_after: true },
             ScenesAction::OpenDeleteSceneDialog,
-            ScenesAction::RequestOpenChoreography,
-            ScenesAction::RequestSaveChoreography,
             ScenesAction::NavigateToSettings,
             ScenesAction::NavigateToDancerSettings,
         ]
@@ -79,6 +75,8 @@ fn scene_pane_action_flow_matches_original_controls_and_caps() {
 fn scene_pane_action_flow_excludes_non_parity_controls() {
     let state = create_state();
     let actions = scene_pane_action_flow(&state);
+    assert!(!actions.contains(&ScenesAction::RequestSaveChoreography));
+    assert!(!actions.contains(&ScenesAction::RequestOpenChoreography));
 
     let mut errors = Vec::new();
 
@@ -111,8 +109,6 @@ fn scene_toolbar_icons_match_original_slint_catalog() {
         "TableRowPlusAfter"
     );
     check_eq!(errors, scene_delete_icon().slint_name, "Delete");
-    check_eq!(errors, open_choreography_icon().slint_name, "FolderOpen");
-    check_eq!(errors, save_choreography_icon().slint_name, "ContentSave");
     check_eq!(errors, navigate_settings_icon().slint_name, "Cog");
     check_eq!(errors, navigate_dancers_icon().slint_name, "AccountGroup");
 

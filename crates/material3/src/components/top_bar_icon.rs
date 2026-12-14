@@ -16,6 +16,8 @@ const ICON_GLYPH_SIZE_PX: f32 = 24.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TopBarIcon {
+    Open,
+    Save,
     Settings,
     Home,
     Image,
@@ -25,6 +27,8 @@ pub enum TopBarIcon {
 #[must_use]
 pub const fn icon_uri(icon: TopBarIcon) -> &'static str {
     match icon {
+        TopBarIcon::Save => "bytes://top_bar/save.svg",
+        TopBarIcon::Open => "bytes://top_bar/open.svg",
         TopBarIcon::Settings => "bytes://top_bar/settings.svg",
         TopBarIcon::Home => "bytes://top_bar/home.svg",
         TopBarIcon::Image => "bytes://top_bar/image.svg",
@@ -34,10 +38,22 @@ pub const fn icon_uri(icon: TopBarIcon) -> &'static str {
 
 pub fn icon_image(icon: TopBarIcon) -> Image<'static> {
     match icon {
-        TopBarIcon::Settings => Image::new(egui::include_image!("../../assets/icons/Pen.svg")),
-        TopBarIcon::Home => Image::new(egui::include_image!("../../assets/icons/Home.svg")),
-        TopBarIcon::Image => Image::new(egui::include_image!("../../assets/icons/Svg.svg")),
-        TopBarIcon::Audio => Image::new(egui::include_image!("../../assets/icons/PlayCircle.svg")),
+        TopBarIcon::Save => Image::new(egui::include_image!(
+            "../../assets/icons/ContentSaveOutline.svg"
+        )),
+        TopBarIcon::Open => Image::new(egui::include_image!(
+            "../../assets/icons/FolderOpenOutline.svg"
+        )),
+        TopBarIcon::Settings => {
+            Image::new(egui::include_image!("../../assets/icons/CogOutline.svg"))
+        }
+        TopBarIcon::Home => Image::new(egui::include_image!(
+            "../../assets/icons/FitToScreenOutline.svg"
+        )),
+        TopBarIcon::Image => Image::new(egui::include_image!("../../assets/icons/FloorPlan.svg")),
+        TopBarIcon::Audio => Image::new(egui::include_image!(
+            "../../assets/icons/FileMusicOutline.svg"
+        )),
     }
 }
 

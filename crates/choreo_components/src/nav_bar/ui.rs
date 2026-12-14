@@ -9,12 +9,13 @@ use super::actions::NavBarAction;
 use super::hamburger_toggle_button;
 use super::state::InteractionMode;
 use super::state::NavBarState;
-use super::state::all_modes;
+use super::toolbar;
+use super::toolbar::Action;
 use super::translations::mode_text;
 use super::translations::nav_bar_translations;
 
-const MODE_SELECTOR_WIDTH_PX: f32 = 180.0;
-const MODE_SELECTOR_HEIGHT_PX: f32 = 56.0;
+const MODE_SELECTOR_WIDTH_PX: f32 = 48.0;
+const MODE_SELECTOR_HEIGHT_PX: f32 = 48.0;
 
 #[must_use]
 pub fn nav_button(state: &NavBarState) -> (&'static str, NavBarAction) {
@@ -42,7 +43,6 @@ pub fn mode_label(mode: InteractionMode) -> &'static str {
         InteractionMode::RotateAroundCenter => "ModeRotateAroundCenter",
         InteractionMode::RotateAroundDancer => "ModeRotateAroundDancer",
         InteractionMode::Scale => "ModeScale",
-        InteractionMode::LineOfSight => "ModeLineOfSight",
         InteractionMode::BodyOrientation => "ModeBodyOrientation",
         InteractionMode::HeadPosition => "ModeHeadPosition",
         InteractionMode::MovementSpline => "ModeMovementSpline",
@@ -65,9 +65,16 @@ pub const fn mode_selector_height_token() -> f32 {
 }
 
 #[must_use]
-pub fn action_button_tokens(state: &NavBarState) -> [&'static str; 5] {
+pub fn action_button_tokens(state: &NavBarState) -> [&'static str; 6] {
     let nav_token = if state.is_nav_open { "close" } else { "menu" };
-    [nav_token, "edit", "home", "image", "play_circle"]
+    [
+        nav_token,
+        crate::material::icons::asset_icon_by_key(toolbar::mode_icon(state.selected_mode)).name,
+        "settings",
+        "fit_to_screen",
+        "save",
+        "folder_open",
+    ]
 }
 
 #[must_use]
@@ -76,7 +83,9 @@ pub const fn top_bar_action_count() -> usize {
 }
 
 #[must_use]
-pub fn mode_option_labels(strings: &super::translations::NavBarTranslations) -> [&str; 9] {
+pub fn mode_option_labels(
+    strings: &super::translations::NavBarTranslations,
+) -> [&str; super::state::MODE_OPTIONS.len()] {
     super::state::MODE_OPTIONS.map(|mode| mode_text(strings, mode))
 }
 
@@ -91,13 +100,20 @@ pub fn image_button_checked(state: &NavBarState) -> bool {
 }
 
 pub fn draw(ui: &mut Ui, state: &NavBarState) -> Vec<NavBarAction> {
-    let locale = "en";
+    let locale = crate::i18n::locale();
     let strings = nav_bar_translations(locale);
     let mut actions: Vec<NavBarAction> = Vec::new();
-    ui.spacing_mut().item_spacing = vec2(12.0, 12.0);
+    let compact = ui.available_width() < 384.;
+    ui.spacing_mut().item_spacing = if compact {
+        egui::Vec2::ZERO
+    } else {
+        vec2(12.0, 12.0)
+    };
     ui.with_layout(Layout::left_to_right(egui::Align::Center), |ui| {
         ui.set_min_height(MODE_SELECTOR_HEIGHT_PX);
-        ui.add_space(8.0);
+        if !compact {
+            ui.add_space(12.0);
+        }
         let nav_response = hamburger_toggle_button::draw(
             ui,
             state.is_nav_open,
@@ -110,68 +126,30 @@ pub fn draw(ui: &mut Ui, state: &NavBarState) -> Vec<NavBarAction> {
             actions.push(nav_action);
         }
 
-        let previous_mode_index = all_modes()
-            .iter()
-            .position(|mode| *mode == state.selected_mode)
-            .unwrap_or(0);
         ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.add_space(8.0);
-
-            let audio_response = components::top_bar_icon_button(
-                ui,
-                components::icon_image(components::TopBarIcon::Audio),
-                false,
-            );
-            if audio_response.clicked() {
-                actions.push(NavBarAction::OpenAudio);
+            if !compact {
+                ui.add_space(12.0);
             }
-            let _ = audio_response.on_hover_text(strings.open_audio_tooltip.as_str());
 
-            let image_response = components::top_bar_icon_button(
+            if let Some(action) = toolbar::draw(
                 ui,
-                components::icon_image(components::TopBarIcon::Image),
-                image_button_checked(state),
-            );
-            if image_response.clicked() {
-                actions.push(NavBarAction::OpenImage);
-            }
-            let _ = image_response.on_hover_text(strings.open_image_tooltip.as_str());
-
-            let home_response = components::top_bar_icon_button(
-                ui,
-                components::icon_image(components::TopBarIcon::Home),
-                false,
-            );
-            if home_response.clicked() {
-                actions.push(NavBarAction::ResetFloorViewport);
-            }
-            let _ = home_response.on_hover_text(strings.reset_floor_viewport_tooltip.as_str());
-
-            let (_, settings_action) = settings_button(state);
-            let settings_response = components::top_bar_icon_button(
-                ui,
-                components::icon_image(components::TopBarIcon::Settings),
-                settings_button_checked(state),
-            );
-            if settings_response.clicked() {
-                actions.push(settings_action);
-            }
-            let _ = settings_response.on_hover_text(strings.open_settings_tooltip.as_str());
-
-            let selected_mode_index = components::mode_dropdown(
-                ui,
-                egui::Id::unique("nav_bar_mode_dropdown"),
-                Some(previous_mode_index),
-                &mode_option_labels(&strings),
+                &strings,
+                state.selected_mode,
                 state.is_mode_selection_enabled,
-                mode_selector_width_token(),
-                mode_selector_height_token(),
-            );
-            if let Some(selected_mode_index) = selected_mode_index
-                && selected_mode_index != previous_mode_index
-                && let Some(mode) = all_modes().get(selected_mode_index)
-            {
-                actions.push(NavBarAction::SetSelectedMode { mode: *mode });
+                settings_button_checked(state),
+                None,
+            ) {
+                actions.push(match action {
+                    Action::OpenArchive => NavBarAction::OpenArchive,
+                    Action::Save => NavBarAction::SaveCurrent,
+                    Action::SaveAs(format) => NavBarAction::SaveAs(format),
+                    Action::OpenChoreo => NavBarAction::OpenChoreo,
+                    Action::OpenMusic => NavBarAction::OpenAudio,
+                    Action::OpenFloor => NavBarAction::OpenImage,
+                    Action::Reset => NavBarAction::ResetFloorViewport,
+                    Action::Settings => settings_button(state).1,
+                    Action::Mode(mode) => NavBarAction::SetSelectedMode { mode },
+                });
             }
         });
     });
@@ -184,7 +162,7 @@ pub const fn action_button_icon_uris() -> [&'static str; 4] {
     [
         components::icon_uri(components::TopBarIcon::Settings),
         components::icon_uri(components::TopBarIcon::Home),
-        components::icon_uri(components::TopBarIcon::Image),
-        components::icon_uri(components::TopBarIcon::Audio),
+        components::icon_uri(components::TopBarIcon::Save),
+        components::icon_uri(components::TopBarIcon::Open),
     ]
 }

@@ -4,6 +4,10 @@ use super::state::NavBarState;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NavBarEffect {
+    SaveRequested(crate::choreo_main::actions::SaveFormat),
+    OpenArchiveRequested,
+    SaveCurrentRequested,
+    OpenChoreoRequested,
     OpenAudioRequested,
     OpenImageRequested,
     ResetFloorViewportRequested,
@@ -50,6 +54,12 @@ pub fn reduce(state: &mut NavBarState, action: NavBarAction) -> Vec<NavBarEffect
         NavBarAction::SetSelectedMode { mode } => {
             state.selected_mode = mode;
             vec![NavBarEffect::InteractionModeChanged { mode }]
+        }
+        NavBarAction::SaveAs(format) => vec![NavBarEffect::SaveRequested(format)],
+        NavBarAction::OpenArchive => vec![NavBarEffect::OpenArchiveRequested],
+        NavBarAction::SaveCurrent => vec![NavBarEffect::SaveCurrentRequested],
+        NavBarAction::OpenChoreo => {
+            vec![NavBarEffect::OpenChoreoRequested]
         }
         NavBarAction::OpenAudio => {
             vec![NavBarEffect::OpenAudioRequested]

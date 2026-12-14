@@ -45,7 +45,11 @@ impl OpenChoreoFileBehavior {
     }
 
     pub fn sync_last_opened_choreo_preference(&self, request: &OpenChoreoRequested) {
-        let Some(file_path) = request.file_path.as_ref().map(|value| value.trim()) else {
+        self.remember_path(request.file_path.as_deref());
+    }
+
+    pub(super) fn remember_path(&self, path: Option<&str>) {
+        let Some(file_path) = path.map(str::trim) else {
             self.preferences
                 .remove(choreo_models::SettingsPreferenceKeys::LAST_OPENED_CHOREO_FILE);
             return;
@@ -101,7 +105,11 @@ pub(super) fn request_open_choreo(state: &mut ChoreoMainState, request: OpenChor
 
 #[cfg(not(target_arch = "wasm32"))]
 fn load_existing_choreo_request(path: &str) -> Option<OpenChoreoRequested> {
-    let contents = fs::read_to_string(path).ok()?;
+    let contents = if super::archive::extension(path, "zip") {
+        String::new()
+    } else {
+        fs::read_to_string(path).ok()?
+    };
     let file_name = Path::new(path)
         .file_name()
         .map(|value| value.to_string_lossy().into_owned());

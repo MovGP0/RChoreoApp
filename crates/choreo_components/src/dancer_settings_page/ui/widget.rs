@@ -66,7 +66,7 @@ use crate::dancer_settings_page::state::selected_role_index;
 pub fn draw(ui: &mut Ui, state: &DancerSettingsPageState) -> Vec<DancerSettingsPageAction> {
     let mut page_actions: Vec<DancerSettingsPageAction> = Vec::new();
     let mut dialog_action = None;
-    let locale = "en";
+    let locale = crate::i18n::locale();
     let dialog_metrics = dialog_metrics_tokens();
     let palette = material_palette_for_visuals(ui.visuals());
 

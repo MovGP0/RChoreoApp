@@ -40,27 +40,32 @@ impl NavBarViewModel {
 
     #[must_use]
     pub fn with_senders(senders: NavBarSenders) -> Self {
-        let mut runtime_handlers = NavBarRuntimeHandlers::default();
-        let open_audio_sender = senders.open_audio_requested;
-        runtime_handlers.open_audio_requested = Some(Box::new(move |command| {
-            let _ = open_audio_sender.send(command);
-        }));
-
-        let open_image_sender = senders.open_image_requested;
-        runtime_handlers.open_image_requested = Some(Box::new(move |command| {
-            let _ = open_image_sender.send(command);
-        }));
-
-        let reset_sender = senders.reset_floor_viewport_requested;
-        runtime_handlers.reset_floor_viewport_requested = Some(Box::new(move |command| {
-            let _ = reset_sender.send(command);
-        }));
-
-        let mode_sender = senders.interaction_mode_changed;
-        runtime_handlers.interaction_mode_changed = Some(Box::new(move |command| {
-            let _ = mode_sender.send(command);
-        }));
-
+        let runtime_handlers = NavBarRuntimeHandlers {
+            open_archive_requested: Some(Box::new(move || {
+                let _ = senders.open_archive_requested.send(());
+            })),
+            save_current_requested: Some(Box::new(move || {
+                let _ = senders.save_current_requested.send(());
+            })),
+            save_requested: Some(Box::new(move |command| {
+                let _ = senders.save_requested.send(command);
+            })),
+            open_choreo_requested: Some(Box::new(move |command| {
+                let _ = senders.open_choreo_requested.send(command);
+            })),
+            open_audio_requested: Some(Box::new(move |command| {
+                let _ = senders.open_audio_requested.send(command);
+            })),
+            open_image_requested: Some(Box::new(move |command| {
+                let _ = senders.open_image_requested.send(command);
+            })),
+            reset_floor_viewport_requested: Some(Box::new(move |command| {
+                let _ = senders.reset_floor_viewport_requested.send(command);
+            })),
+            interaction_mode_changed: Some(Box::new(move |command| {
+                let _ = senders.interaction_mode_changed.send(command);
+            })),
+        };
         Self::new(NavBarState::default(), runtime_handlers, None)
     }
 
@@ -87,7 +92,11 @@ impl NavBarViewModel {
 pub fn emits_click_feedback(action: &NavBarAction) -> bool {
     matches!(
         action,
-        NavBarAction::OpenAudio
+        NavBarAction::SaveCurrent
+            | NavBarAction::OpenArchive
+            | NavBarAction::SaveAs(_)
+            | NavBarAction::OpenChoreo
+            | NavBarAction::OpenAudio
             | NavBarAction::OpenImage
             | NavBarAction::CloseChoreographySettings
             | NavBarAction::ToggleChoreographySettings

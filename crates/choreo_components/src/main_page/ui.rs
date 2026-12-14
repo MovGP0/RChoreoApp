@@ -206,6 +206,10 @@ fn draw_floor_host_content(ui: &mut Ui, state: &ChoreoMainState) -> Vec<ChoreoMa
         let tool_active =
             state.interaction_mode != crate::choreo_main::state::InteractionMode::View;
         let (floor_actions, response) = floor::ui::draw_canvas(ui, &state.floor_state, tool_active);
+        // The floor also reads raw events for pinch and wheel gestures.
+        if ui.memory(|memory| memory.top_modal_layer().is_some()) {
+            return;
+        }
         actions.extend(floor_actions.into_iter().map(map_floor_host_action));
         if state.interaction_mode != crate::choreo_main::state::InteractionMode::MovementSpline
             || state.audio_player_state.is_playing

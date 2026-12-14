@@ -61,13 +61,7 @@ pub fn map_choreography_settings_action(action: ChoreographySettingsAction) -> C
 #[must_use]
 pub fn map_scene_pane_action(action: ScenesAction) -> Option<ChoreoMainAction> {
     match action {
-        ScenesAction::RequestOpenChoreography => {
-            Some(ChoreoMainAction::RequestOpenChoreo(OpenChoreoRequested {
-                file_path: None,
-                file_name: None,
-                contents: String::new(),
-            }))
-        }
+        ScenesAction::RequestOpenChoreography => Some(top_bar_open_choreo_action()),
         ScenesAction::RequestSaveChoreography => Some(ChoreoMainAction::RequestSaveChoreo),
         ScenesAction::NavigateToSettings => Some(ChoreoMainAction::NavigateToSettings),
         ScenesAction::NavigateToDancerSettings => Some(ChoreoMainAction::NavigateToDancers),
@@ -112,6 +106,15 @@ pub fn top_bar_settings_action(is_settings_open: bool) -> ChoreoMainAction {
     } else {
         ChoreoMainAction::OpenSettings
     }
+}
+
+#[must_use]
+pub(super) fn top_bar_open_choreo_action() -> ChoreoMainAction {
+    ChoreoMainAction::RequestOpenChoreo(OpenChoreoRequested {
+        file_path: None,
+        file_name: None,
+        contents: String::new(),
+    })
 }
 
 #[must_use]
