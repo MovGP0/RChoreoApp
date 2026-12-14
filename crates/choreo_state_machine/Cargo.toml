@@ -12,4 +12,3 @@ workspace = true
 env_logger.workspace = true
 log.workspace = true
 nject.workspace = true
-thiserror.workspace = true

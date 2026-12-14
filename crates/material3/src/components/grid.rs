@@ -30,7 +30,7 @@ impl Grid {
     pub fn show<R>(
         self,
         ui: &mut Ui,
-        id_source: impl Hash,
+        id_source: impl Hash + std::fmt::Debug,
         add_contents: impl FnOnce(&mut Ui) -> R,
     ) -> InnerResponse<R> {
         egui::Frame::new()
@@ -53,7 +53,7 @@ impl Default for Grid {
 
 pub fn grid<R>(
     ui: &mut Ui,
-    id_source: impl Hash,
+    id_source: impl Hash + std::fmt::Debug,
     add_contents: impl FnOnce(&mut Ui) -> R,
 ) -> InnerResponse<R> {
     Grid::new().show(ui, id_source, add_contents)
@@ -78,8 +78,8 @@ mod tests {
     fn grid_renders_without_panicking() {
         let context = Context::default();
         let mut min_height = 0.0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let response = Grid::new().show(ui, "grid_test", |ui| {
                     ui.label("A");
                     ui.label("B");
@@ -88,6 +88,7 @@ mod tests {
                 min_height = response.response.rect.height();
             });
         });
+        output.drop_without_applying_deltas();
         assert!(min_height > 0.0);
     }
 }

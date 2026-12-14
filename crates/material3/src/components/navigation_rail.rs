@@ -185,8 +185,8 @@ mod tests {
     fn navigation_rail_renders_without_panicking() {
         let context = Context::default();
         let mut width = 0.0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let items = vec![NavigationItem::new("Home"), NavigationItem::new("Settings")];
                 let response = NavigationRail {
                     items: &items,
@@ -204,6 +204,7 @@ mod tests {
                     .map_or(0.0, |response| response.rect.width());
             });
         });
+        output.drop_without_applying_deltas();
         assert!(width >= 80.0);
     }
 }

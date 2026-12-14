@@ -45,8 +45,8 @@ fn open_right_panel_still_renders_while_overlay_is_visible() {
     };
     let calls: Rc<RefCell<Vec<&'static str>>> = Rc::new(RefCell::new(Vec::new()));
     let context = egui::Context::default();
-    let _ = context.run(egui::RawInput::default(), |ctx| {
-        egui::CentralPanel::default().show(ctx, |ui| {
+    let output = context.run_ui(egui::RawInput::default(), |root| {
+        egui::CentralPanel::default().show(root, |ui| {
             let content_calls = Rc::clone(&calls);
             let left_calls = Rc::clone(&calls);
             let right_calls = Rc::clone(&calls);
@@ -65,6 +65,7 @@ fn open_right_panel_still_renders_while_overlay_is_visible() {
             );
         });
     });
+    output.drop_without_applying_deltas();
 
     let mut errors = Vec::new();
 

@@ -46,11 +46,12 @@ fn assert_no_errors(errors: Vec<String>) {
 fn dancer_settings_page_draw_executes_without_panicking() {
     let state = sample_state();
     let context = egui::Context::default();
-    let _ = context.run(egui::RawInput::default(), |ctx| {
-        egui::CentralPanel::default().show(ctx, |ui| {
+    let output = context.run_ui(egui::RawInput::default(), |root| {
+        egui::CentralPanel::default().show(root, |ui| {
             let _ = crate::dancers::ui::draw(ui, &state);
         });
     });
+    output.drop_without_applying_deltas();
 }
 
 #[test]
@@ -164,11 +165,12 @@ fn swap_dialog_panel_returns_no_action_without_click() {
     state.is_dialog_open = true;
 
     let context = egui::Context::default();
-    let _ = context.run(egui::RawInput::default(), |ctx| {
-        egui::CentralPanel::default().show(ctx, |ui| {
+    let output = context.run_ui(egui::RawInput::default(), |root| {
+        egui::CentralPanel::default().show(root, |ui| {
             assert_eq!(draw_swap_dialog_panel(ui, &state, "en"), None);
         });
     });
+    output.drop_without_applying_deltas();
 }
 
 #[test]
@@ -205,11 +207,12 @@ fn dancer_settings_page_draw_requests_hide_dialog_when_clicking_away() {
     };
 
     let mut emitted_actions = Vec::new();
-    let _ = context.run(raw_input, |ctx| {
-        egui::CentralPanel::default().show(ctx, |ui| {
+    let output = context.run_ui(raw_input, |root| {
+        egui::CentralPanel::default().show(root, |ui| {
             emitted_actions = crate::dancers::ui::draw(ui, &state);
         });
     });
+    output.drop_without_applying_deltas();
 
     assert!(emitted_actions.contains(&crate::dancers::actions::DancersAction::HideDialog));
 }

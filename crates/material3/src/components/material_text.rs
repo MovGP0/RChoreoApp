@@ -116,12 +116,13 @@ mod tests {
     fn defaults_match_slint_body_medium_surface() {
         let context = Context::default();
         let mut rendered_height = 0.0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let response = material_text(ui, "hello").show(ui);
                 rendered_height = response.rect.height();
             });
         });
+        output.drop_without_applying_deltas();
         assert!(rendered_height >= MATERIAL_TYPOGRAPHY.body_medium.font_size_px);
     }
 
@@ -129,14 +130,15 @@ mod tests {
     fn wrap_mode_can_be_changed() {
         let context = Context::default();
         let mut did_render = false;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let response = material_text(ui, "hello")
                     .overflow(MaterialTextOverflow::Wrap)
                     .show(ui);
                 did_render = response.rect.is_positive();
             });
         });
+        output.drop_without_applying_deltas();
         assert!(did_render);
     }
 }

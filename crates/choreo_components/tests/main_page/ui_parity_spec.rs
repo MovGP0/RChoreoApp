@@ -80,11 +80,12 @@ fn ui_parity_spec() {
             let state = ChoreoMainState::default();
             let context = egui::Context::default();
 
-            let _ = context.run(egui::RawInput::default(), |ctx| {
-                egui::CentralPanel::default().show(ctx, |ui| {
+            let output = context.run_ui(egui::RawInput::default(), |root| {
+                egui::CentralPanel::default().show(root, |ui| {
                     let _ = crate::main_page::ui::draw(ui, &state);
                 });
             });
+            output.drop_without_applying_deltas();
         });
 
         spec.it("exposes all mode labels", |_| {
@@ -356,8 +357,8 @@ fn ui_parity_spec() {
                     egui::Rect::from_min_max(egui::pos2(120.0, 96.0), egui::pos2(1320.0, 780.0));
                 let mut observed_shell = None;
 
-                let _ = context.run(egui::RawInput::default(), |ctx| {
-                    egui::CentralPanel::default().show(ctx, |ui| {
+                let output = context.run_ui(egui::RawInput::default(), |root| {
+                    egui::CentralPanel::default().show(root, |ui| {
                         let _ =
                             ui.scope_builder(egui::UiBuilder::new().max_rect(scoped_rect), |ui| {
                                 observed_shell = Some(shell_rect(ui));
@@ -365,6 +366,7 @@ fn ui_parity_spec() {
                             });
                     });
                 });
+                output.drop_without_applying_deltas();
 
                 let mut errors = Vec::new();
 
@@ -457,11 +459,12 @@ fn ui_parity_spec() {
                 };
                 let context = egui::Context::default();
 
-                let output = context.run(egui::RawInput::default(), |ctx| {
-                    egui::CentralPanel::default().show(ctx, |ui| {
+                let mut output = context.run_ui(egui::RawInput::default(), |root| {
+                    egui::CentralPanel::default().show(root, |ui| {
                         let _ = crate::main_page::ui::draw(ui, &state);
                     });
                 });
+                output.textures_delta.clear();
                 assert!(!output.shapes.is_empty());
             },
         );
@@ -480,11 +483,12 @@ fn ui_parity_spec() {
                 };
                 let context = egui::Context::default();
 
-                let output = context.run(egui::RawInput::default(), |ctx| {
-                    egui::CentralPanel::default().show(ctx, |ui| {
+                let mut output = context.run_ui(egui::RawInput::default(), |root| {
+                    egui::CentralPanel::default().show(root, |ui| {
                         let _ = crate::main_page::ui::draw(ui, &state);
                     });
                 });
+                output.textures_delta.clear();
                 assert!(!output.shapes.is_empty());
             },
         );

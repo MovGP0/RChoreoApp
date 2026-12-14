@@ -125,8 +125,8 @@ mod tests {
     fn material_icon_button_renders_without_panicking() {
         let context = Context::default();
         let mut min_size = 0.0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let response = MaterialIconButton::new(Image::new(egui::include_image!(
                     "../../assets/icons/Home.svg"
                 )))
@@ -138,6 +138,7 @@ mod tests {
                     .min(response.response.rect.height());
             });
         });
+        output.drop_without_applying_deltas();
         assert!(min_size >= 40.0);
     }
 
@@ -145,8 +146,8 @@ mod tests {
     fn inline_material_icon_button_uses_compact_extent() {
         let context = Context::default();
         let mut min_size = 0.0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let response = MaterialIconButton {
                     inline: true,
                     ..MaterialIconButton::new(Image::new(egui::include_image!(
@@ -161,6 +162,7 @@ mod tests {
                     .min(response.response.rect.height());
             });
         });
+        output.drop_without_applying_deltas();
         assert!(min_size >= 18.0);
         assert!(min_size < 40.0);
     }

@@ -106,14 +106,15 @@ fn scenes_ui_draw_and_delete_dialog_render_without_panicking() {
         ..ScenesState::default()
     };
 
-    let _ = context.run(egui::RawInput::default(), |ctx| {
-        egui::CentralPanel::default().show(ctx, |ui| {
+    let output = context.run_ui(egui::RawInput::default(), |root| {
+        egui::CentralPanel::default().show(root, |ui| {
             let _ = draw(ui, &state);
             if let Some(selected_scene) = state.selected_scene.as_ref() {
                 let _ = draw_delete_scene_dialog(ui, selected_scene, "en");
             }
         });
     });
+    output.drop_without_applying_deltas();
 }
 
 #[test]
@@ -130,13 +131,14 @@ fn draw_delete_scene_dialog_returns_no_action_without_click() {
     );
 
     let context = egui::Context::default();
-    let _ = context.run(egui::RawInput::default(), |ctx| {
-        egui::CentralPanel::default().show(ctx, |ui| {
+    let output = context.run_ui(egui::RawInput::default(), |root| {
+        egui::CentralPanel::default().show(root, |ui| {
             let action: Option<DeleteSceneDialogAction> =
                 draw_delete_scene_dialog(ui, &scene, "en");
             assert_eq!(action, None);
         });
     });
+    output.drop_without_applying_deltas();
 }
 
 #[test]

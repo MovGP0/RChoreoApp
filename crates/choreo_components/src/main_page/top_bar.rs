@@ -92,7 +92,7 @@ pub(super) fn draw_top_bar(
                 effective_mode_index(state).clamp(0, mode_count() - 1) as usize;
             let selected_mode_index = components::mode_dropdown(
                 ui,
-                egui::Id::new("main_page_mode_dropdown"),
+                egui::Id::unique("main_page_mode_dropdown"),
                 Some(previous_mode_index),
                 &translated_mode_labels(&strings),
                 state.is_mode_selection_enabled,

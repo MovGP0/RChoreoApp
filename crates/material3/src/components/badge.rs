@@ -80,11 +80,12 @@ mod tests {
     fn empty_badge_keeps_minimum_outer_size() {
         let context = Context::default();
         let mut size = egui::Vec2::ZERO;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 size = badge_size("", font_id_for_role(TypographyRole::LabelSmall), ui);
             });
         });
+        output.drop_without_applying_deltas();
         assert_eq!(size.x, 16.0);
         assert_eq!(size.y, 16.0);
     }
@@ -93,11 +94,12 @@ mod tests {
     fn text_badge_respects_minimum_size() {
         let context = Context::default();
         let mut size = egui::Vec2::ZERO;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 size = badge_size("1", font_id_for_role(TypographyRole::LabelSmall), ui);
             });
         });
+        output.drop_without_applying_deltas();
         assert!(size.x >= 16.0);
         assert!(size.y >= 16.0);
     }

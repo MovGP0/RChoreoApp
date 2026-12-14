@@ -2,6 +2,10 @@
 
 This file provides instructions and context for AI coding agents working on this project.
 
+## egui tests
+
+With egui 0.37, pass the root `Ui` from `eframe::App::ui` into panels. In headless tests use `Context::run_ui` for panels or `run_pass` for context-only code. Call `drop_without_applying_deltas()` on unused output or clear `textures_delta` before inspecting shapes.
+
 <!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:6cd5cc61 -->
 ## Beads Issue Tracker
 

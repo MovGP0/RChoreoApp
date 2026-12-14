@@ -18,8 +18,8 @@ fn drawer_host_slot_rendering_matches_open_panels() {
 
     let calls: Rc<RefCell<Vec<&'static str>>> = Rc::new(RefCell::new(Vec::new()));
     let context = egui::Context::default();
-    let _ = context.run(egui::RawInput::default(), |ctx| {
-        egui::CentralPanel::default().show(ctx, |ui| {
+    let output = context.run_ui(egui::RawInput::default(), |root| {
+        egui::CentralPanel::default().show(root, |ui| {
             let content_calls = Rc::clone(&calls);
             let left_calls = Rc::clone(&calls);
             let right_calls = Rc::clone(&calls);
@@ -38,6 +38,7 @@ fn drawer_host_slot_rendering_matches_open_panels() {
             );
         });
     });
+    output.drop_without_applying_deltas();
 
     assert_eq!(calls.borrow().as_slice(), &["content", "top", "left"]);
 }

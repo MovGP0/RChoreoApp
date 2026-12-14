@@ -29,7 +29,7 @@ pub fn material_window_disable_hover() -> bool {
 
 #[must_use]
 pub fn material_window_background(ctx: &Context) -> Color32 {
-    material_palette_for_visuals(&ctx.style().visuals).background
+    material_palette_for_visuals(&ctx.global_style().visuals).background
 }
 
 #[cfg(test)]

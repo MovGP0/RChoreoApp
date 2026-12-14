@@ -11,6 +11,13 @@ use crate::styling::material_schemes::MaterialScheme;
 use crate::styling::material_schemes::MaterialSchemes;
 
 thread_local! {
+    #[cfg_attr(
+        target_os = "android",
+        allow(
+            clippy::missing_const_for_thread_local,
+            reason = "Rust 1.100 flags Android's generated TLS initializer despite the const block below"
+        )
+    )]
     static CURRENT_MATERIAL_THEME: RefCell<Option<MaterialTheme>> = const { RefCell::new(None) };
 }
 

@@ -285,8 +285,8 @@ mod tests {
         let context = Context::default();
         let mut style = None;
         let mut expected_tint = None;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 style = Some(MaterialIconStyle::for_ui(ui));
                 expected_tint = Some(
                     crate::styling::material_palette::material_palette_for_visuals(ui.visuals())
@@ -294,6 +294,7 @@ mod tests {
                 );
             });
         });
+        output.drop_without_applying_deltas();
         let style = style.expect("icon style");
         assert_eq!(style.size, egui::vec2(18.0, 18.0));
         assert_eq!(style.tint, expected_tint.expect("expected tint"));

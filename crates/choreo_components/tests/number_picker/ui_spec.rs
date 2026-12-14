@@ -89,8 +89,8 @@ fn draw_stays_within_the_available_width() {
     let mut observed_width = 0.0_f32;
     let scoped_rect = egui::Rect::from_min_size(egui::pos2(40.0, 24.0), egui::vec2(326.0, 120.0));
 
-    let _ = context.run(egui::RawInput::default(), |ctx| {
-        egui::CentralPanel::default().show(ctx, |ui| {
+    let output = context.run_ui(egui::RawInput::default(), |root| {
+        egui::CentralPanel::default().show(root, |ui| {
             let _ = ui.scope_builder(egui::UiBuilder::new().max_rect(scoped_rect), |ui| {
                 let _ = draw(
                     ui,
@@ -107,6 +107,7 @@ fn draw_stays_within_the_available_width() {
             });
         });
     });
+    output.drop_without_applying_deltas();
 
     assert!(observed_width <= scoped_rect.width());
 }

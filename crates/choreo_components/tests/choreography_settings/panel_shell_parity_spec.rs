@@ -46,7 +46,7 @@ fn grid_resolution_dropdown_menu_does_not_reserve_panel_layout_space() {
 
     egui::Popup::open_id(
         &context,
-        egui::Id::new(GRID_RESOLUTION_DROPDOWN_ID).with("popup"),
+        egui::Id::unique(GRID_RESOLUTION_DROPDOWN_ID).with("popup"),
     );
     let open_height = render_choreography_settings_height(&context, &state);
 
@@ -59,13 +59,14 @@ fn render_choreography_settings_height(
     state: &choreo_components::choreography_settings::state::ChoreographySettingsState,
 ) -> u32 {
     let mut height = 0.0;
-    let _ = context.run(egui::RawInput::default(), |ctx| {
-        egui::CentralPanel::default().show(ctx, |ui| {
+    let output = context.run_ui(egui::RawInput::default(), |root| {
+        egui::CentralPanel::default().show(root, |ui| {
             ui.set_width(drawer_width_token());
             let _ = choreo_components::choreography_settings::ui::draw(ui, state);
             height = ui.min_rect().height();
         });
     });
+    output.drop_without_applying_deltas();
 
     height.round() as u32
 }

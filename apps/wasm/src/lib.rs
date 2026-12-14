@@ -33,13 +33,13 @@ impl WasmEguiApp {
 
 #[cfg(target_arch = "wasm32")]
 impl eframe::App for WasmEguiApp {
-    fn update(&mut self, context: &egui::Context, _frame: &mut eframe::Frame) {
-        self.shell.ui(context);
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        self.shell.ui(ui);
     }
 }
 
 #[cfg(target_arch = "wasm32")]
-fn ensure_canvas_exists(canvas_id: &str) -> Result<(), String> {
+fn find_canvas(canvas_id: &str) -> Result<web_sys::HtmlCanvasElement, String> {
     let window = web_sys::window().ok_or_else(|| "window is unavailable".to_owned())?;
     let document = window
         .document()
@@ -49,8 +49,7 @@ fn ensure_canvas_exists(canvas_id: &str) -> Result<(), String> {
         .ok_or_else(|| format!("canvas with id '{canvas_id}' was not found"))?;
     canvas
         .dyn_into::<web_sys::HtmlCanvasElement>()
-        .map_err(|_| format!("element with id '{canvas_id}' is not a canvas"))?;
-    Ok(())
+        .map_err(|_| format!("element with id '{canvas_id}' is not a canvas"))
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -64,17 +63,20 @@ pub fn main() {
     #[cfg(target_arch = "wasm32")]
     {
         init_browser_diagnostics();
-        if let Err(error) = ensure_canvas_exists(CANVAS_ID) {
-            web_sys::console::error_1(&error.into());
-            return;
-        }
+        let canvas = match find_canvas(CANVAS_ID) {
+            Ok(canvas) => canvas,
+            Err(error) => {
+                web_sys::console::error_1(&error.into());
+                return;
+            }
+        };
 
         spawn_local(async move {
             let runner = eframe::WebRunner::new();
             let web_options = eframe::WebOptions::default();
             let result = runner
                 .start(
-                    CANVAS_ID,
+                    canvas,
                     web_options,
                     Box::new(|creation_context| Ok(Box::new(WasmEguiApp::new(creation_context)))),
                 )
@@ -82,7 +84,7 @@ pub fn main() {
 
             if let Err(error) = result {
                 web_sys::console::error_1(
-                    &format!("failed to start wasm egui app: {error}").into(),
+                    &format!("failed to start wasm egui app: {error:?}").into(),
                 );
             }
         });

@@ -16,4 +16,4 @@ pub use android::PlatformHapticFeedback;
 #[cfg(target_os = "ios")]
 pub use ios::PlatformHapticFeedback;
 #[cfg(all(not(target_os = "android"), not(target_os = "ios")))]
-pub use noop::PlatformHapticFeedback;
+pub type PlatformHapticFeedback = NoopHapticFeedback;

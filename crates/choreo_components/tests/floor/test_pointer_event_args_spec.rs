@@ -178,11 +178,12 @@ fn floor_variants_and_ui_are_exercised_for_reducer_coverage() {
     assert_no_errors(errors);
 
     let context = egui::Context::default();
-    let _ = context.run(egui::RawInput::default(), |ctx| {
-        egui::CentralPanel::default().show(ctx, |ui| {
+    let output = context.run_ui(egui::RawInput::default(), |root| {
+        egui::CentralPanel::default().show(root, |ui| {
             let _ = crate::floor::floor_component::ui::draw(ui, &state);
         });
     });
+    output.drop_without_applying_deltas();
 }
 
 #[test]

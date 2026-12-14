@@ -67,8 +67,8 @@ mod tests {
     fn horizontal_renders_without_panicking() {
         let context = Context::default();
         let mut min_width = 0.0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let response = Horizontal::new().show(ui, |ui| {
                     ui.label("A");
                     ui.label("B");
@@ -76,6 +76,7 @@ mod tests {
                 min_width = response.response.rect.width();
             });
         });
+        output.drop_without_applying_deltas();
         assert!(min_width > 0.0);
     }
 }

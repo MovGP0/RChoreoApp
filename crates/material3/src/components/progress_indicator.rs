@@ -129,12 +129,13 @@ mod tests {
     fn linear_progress_indicator_renders_without_panicking() {
         let context = Context::default();
         let mut width = 0.0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let response = LinearProgressIndicator::new(0.5).show(ui, 120.0);
                 width = response.rect.width();
             });
         });
+        output.drop_without_applying_deltas();
         assert!(width >= 120.0);
     }
 
@@ -142,12 +143,13 @@ mod tests {
     fn circular_progress_indicator_renders_without_panicking() {
         let context = Context::default();
         let mut size = 0.0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let response = CircularProgressIndicator::new(0.5).show(ui);
                 size = response.rect.width().min(response.rect.height());
             });
         });
+        output.drop_without_applying_deltas();
         assert!(size >= 40.0);
     }
 }

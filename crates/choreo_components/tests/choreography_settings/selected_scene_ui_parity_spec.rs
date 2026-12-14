@@ -23,11 +23,12 @@ fn render_debug_shapes(
     state: &choreo_components::choreography_settings::state::ChoreographySettingsState,
 ) -> String {
     let context = egui::Context::default();
-    let output = context.run(egui::RawInput::default(), |ctx| {
-        egui::CentralPanel::default().show(ctx, |ui| {
+    let mut output = context.run_ui(egui::RawInput::default(), |root| {
+        egui::CentralPanel::default().show(root, |ui| {
             let _ = choreo_components::choreography_settings::ui::draw(ui, state);
         });
     });
+    output.textures_delta.clear();
 
     output
         .shapes

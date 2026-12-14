@@ -37,8 +37,8 @@ fn assert_no_errors(errors: Vec<String>) {
 fn draw_actions(state: &FloorState, raw_input: egui::RawInput) -> Vec<FloorAction> {
     let context = egui::Context::default();
     let mut actions: Vec<FloorAction> = Vec::new();
-    let _ = context.run(raw_input, |ctx| {
-        let ui_actions = egui::Area::new("floor-ui-interaction-parity".into())
+    let output = context.run_pass(raw_input, |ctx| {
+        let ui_actions = egui::Area::new(egui::Id::unique("floor-ui-interaction-parity"))
             .fixed_pos(egui::pos2(0.0, 0.0))
             .show(ctx, |ui| {
                 ui.set_min_size(egui::vec2(640.0, 480.0));
@@ -47,6 +47,7 @@ fn draw_actions(state: &FloorState, raw_input: egui::RawInput) -> Vec<FloorActio
             .inner;
         actions.extend(ui_actions);
     });
+    output.drop_without_applying_deltas();
     actions
 }
 
@@ -69,6 +70,8 @@ fn draw_emits_pointer_wheel_and_touch_actions_for_canvas_events() {
             egui::Event::PointerMoved(egui::pos2(230.0, 170.0)),
             egui::Event::MouseWheel {
                 unit: egui::MouseWheelUnit::Point,
+                phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Wheel,
                 delta: egui::vec2(0.0, 120.0),
                 modifiers: egui::Modifiers {
                     ctrl: true,

@@ -10,7 +10,6 @@ workspace = true
 
 [dependencies]
 choreo_master_mobile_json.workspace = true
-crossbeam-channel.workspace = true
 time = { workspace = true, features = ["formatting", "parsing"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]

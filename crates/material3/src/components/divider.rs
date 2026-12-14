@@ -93,12 +93,13 @@ mod tests {
         let context = Context::default();
         let mut horizontal_positive = false;
         let mut vertical_positive = false;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 horizontal_positive = ui.add(HorizontalDivider).rect.height() == 1.0;
                 vertical_positive = ui.add(VerticalDivider).rect.width() == 1.0;
             });
         });
+        output.drop_without_applying_deltas();
         assert!(horizontal_positive);
         assert!(vertical_positive);
     }

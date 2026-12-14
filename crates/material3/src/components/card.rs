@@ -174,7 +174,7 @@ impl BaseCard {
         };
         let layer_id = LayerId::new(
             Order::Debug,
-            Id::new((
+            Id::unique((
                 "material_card_debug_size",
                 rect.min.x.to_bits(),
                 rect.min.y.to_bits(),

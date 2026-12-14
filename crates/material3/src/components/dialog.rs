@@ -73,7 +73,7 @@ impl<'a> BaseDialog<'a> {
             default_action_clicked = true;
         }
 
-        let area = egui::Area::new(Id::new(("material_base_dialog", self.title.as_ref())))
+        let area = egui::Area::new(Id::unique(("material_base_dialog", self.title.as_ref())))
             .order(Order::Foreground)
             .anchor(Align2::CENTER_CENTER, vec2(0.0, 0.0))
             .show(ui.ctx(), |ui| {
@@ -292,8 +292,8 @@ mod tests {
     fn base_dialog_renders_without_panicking() {
         let context = Context::default();
         let mut width = 0.0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let response = BaseDialog {
                     title: "Dialog".into(),
                     icon: Some(Image::new(egui::include_image!(
@@ -307,6 +307,7 @@ mod tests {
                 width = response.response.rect.width();
             });
         });
+        output.drop_without_applying_deltas();
         assert!(width > 0.0);
     }
 
@@ -314,12 +315,13 @@ mod tests {
     fn dialog_wrapper_renders_without_panicking() {
         let context = Context::default();
         let mut height = 0.0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let response = Dialog::new().show(ui, |ui| ui.label("Body"));
                 height = response.response.rect.height();
             });
         });
+        output.drop_without_applying_deltas();
         assert!(height > 0.0);
     }
 
@@ -327,8 +329,8 @@ mod tests {
     fn fullscreen_dialog_renders_without_panicking() {
         let context = Context::default();
         let mut height = 0.0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let response = FullscreenDialog {
                     title: "Title".into(),
                     actions: vec!["Save".into()],
@@ -337,6 +339,7 @@ mod tests {
                 height = response.response.rect.height();
             });
         });
+        output.drop_without_applying_deltas();
         assert!(height > 0.0);
     }
 }

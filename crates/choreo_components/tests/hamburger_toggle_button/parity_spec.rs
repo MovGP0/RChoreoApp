@@ -38,8 +38,8 @@ fn widget_show_clamps_size_to_slint_minimum_without_click_side_effects() {
     let mut next_checked = None;
     let mut allocated_size = None;
 
-    let _ = context.run(egui::RawInput::default(), |ctx| {
-        egui::CentralPanel::default().show(ctx, |ui| {
+    let output = context.run_ui(egui::RawInput::default(), |root| {
+        egui::CentralPanel::default().show(root, |ui| {
             let result = HamburgerToggleButton::new(true)
                 .enabled(true)
                 .toggle_on_click(false)
@@ -50,6 +50,7 @@ fn widget_show_clamps_size_to_slint_minimum_without_click_side_effects() {
             allocated_size = Some(result.response.rect.size());
         });
     });
+    output.drop_without_applying_deltas();
 
     let mut errors = Vec::new();
 

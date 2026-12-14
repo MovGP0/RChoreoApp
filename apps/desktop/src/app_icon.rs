@@ -5,7 +5,8 @@ const APP_ICON_SIZE_PX: u32 = 256;
 
 pub(crate) fn load_window_icon() -> Option<IconData> {
     let options = usvg::Options::default();
-    let tree = usvg::Tree::from_str(shell::app_icon_svg(), &options).ok()?;
+    let resolvers = usvg::Resolvers::default();
+    let tree = usvg::Tree::from_str(shell::app_icon_svg(), &options, &resolvers).ok()?;
 
     let icon_size = APP_ICON_SIZE_PX;
     let mut pixmap = tiny_skia::Pixmap::new(icon_size, icon_size)?;

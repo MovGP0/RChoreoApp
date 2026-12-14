@@ -197,7 +197,7 @@ pub fn draw_with_slots_in_rect(
     let layout = compute_layout(host_rect, state);
     let overlay_action = overlay_close_action(state, host_rect.width());
 
-    Area::new(Id::new((id_source, "content")))
+    Area::new(Id::unique((id_source, "content")))
         .order(content_layer_order())
         .fixed_pos(layout.content_rect.min)
         .show(context, |ui| {
@@ -209,7 +209,7 @@ pub fn draw_with_slots_in_rect(
         });
 
     if let Some(overlay_action) = overlay_action {
-        let overlay_clicked = Area::new(Id::new((id_source, "overlay")))
+        let overlay_clicked = Area::new(Id::unique((id_source, "overlay")))
             .order(Order::Foreground)
             .fixed_pos(layout.overlay_rect.min)
             .show(context, |ui| {
@@ -227,7 +227,7 @@ pub fn draw_with_slots_in_rect(
     }
 
     if state.is_top_open {
-        Area::new(Id::new((id_source, "top_panel")))
+        Area::new(Id::unique((id_source, "top_panel")))
             .order(panel_layer_order())
             .fixed_pos(layout.top_panel_rect.min)
             .show(context, |ui| {
@@ -242,7 +242,7 @@ pub fn draw_with_slots_in_rect(
     }
 
     if state.is_bottom_open {
-        Area::new(Id::new((id_source, "bottom_panel")))
+        Area::new(Id::unique((id_source, "bottom_panel")))
             .order(panel_layer_order())
             .fixed_pos(layout.bottom_panel_rect.min)
             .show(context, |ui| {
@@ -258,7 +258,7 @@ pub fn draw_with_slots_in_rect(
     }
 
     if state.is_left_open {
-        Area::new(Id::new((id_source, "left_panel")))
+        Area::new(Id::unique((id_source, "left_panel")))
             .order(panel_layer_order())
             .fixed_pos(layout.left_panel_rect.min)
             .show(context, |ui| {
@@ -273,7 +273,7 @@ pub fn draw_with_slots_in_rect(
     }
 
     if state.is_right_open {
-        Area::new(Id::new((id_source, "right_panel")))
+        Area::new(Id::unique((id_source, "right_panel")))
             .order(panel_layer_order())
             .fixed_pos(layout.right_panel_rect.min)
             .show(context, |ui| {

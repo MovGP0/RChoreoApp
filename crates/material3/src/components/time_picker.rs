@@ -287,10 +287,10 @@ mod tests {
             minutes_selected: false,
             am_selected: false,
         };
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 popup_open = TimePickerPopup {
-                    id: Id::new("time-picker"),
+                    id: Id::unique("time-picker"),
                     title: "Select time".into(),
                     cancel_text: "Cancel".into(),
                     ok_text: "Ok".into(),
@@ -302,6 +302,7 @@ mod tests {
                 .popup_open;
             });
         });
+        output.drop_without_applying_deltas();
         assert!(popup_open);
     }
 

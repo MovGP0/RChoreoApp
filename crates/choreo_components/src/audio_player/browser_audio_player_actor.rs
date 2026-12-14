@@ -1,13 +1,13 @@
 use super::super::types::AudioPlayer;
 use super::super::types::AudioPlayerSample;
 
-pub struct BrowserAudioPlayerActor {
+pub(super) struct BrowserAudioPlayerActor {
     sample: AudioPlayerSample,
 }
 
 impl BrowserAudioPlayerActor {
     #[must_use]
-    pub fn new(file_path: String) -> Self {
+    pub(super) fn new(file_path: String) -> Self {
         let duration = if file_path.trim().is_empty() {
             0.0
         } else {

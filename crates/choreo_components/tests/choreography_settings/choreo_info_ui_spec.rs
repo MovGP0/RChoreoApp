@@ -109,11 +109,12 @@ fn choreography_settings_ui_draw_handles_choreo_info_inputs() {
     state.transparency = 0.42;
 
     let context = egui::Context::default();
-    let _ = context.run(egui::RawInput::default(), |ctx| {
-        egui::CentralPanel::default().show(ctx, |ui| {
+    let output = context.run_ui(egui::RawInput::default(), |root| {
+        egui::CentralPanel::default().show(root, |ui| {
             let _ = crate::choreography_settings::ui::draw(ui, &state);
         });
     });
+    output.drop_without_applying_deltas();
 }
 
 #[test]
@@ -122,11 +123,12 @@ fn selected_scene_section_renders_even_without_selected_scene() {
     state.has_selected_scene = false;
 
     let context = egui::Context::default();
-    let output = context.run(egui::RawInput::default(), |ctx| {
-        egui::CentralPanel::default().show(ctx, |ui| {
+    let mut output = context.run_ui(egui::RawInput::default(), |root| {
+        egui::CentralPanel::default().show(root, |ui| {
             let _ = crate::choreography_settings::ui::draw(ui, &state);
         });
     });
+    output.textures_delta.clear();
 
     let expected_heading = ChoreographySettingsTranslations::selected_scene("en");
     let mut found_selected_scene_heading = false;

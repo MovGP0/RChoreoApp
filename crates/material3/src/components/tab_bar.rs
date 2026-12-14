@@ -195,8 +195,8 @@ mod tests {
     fn tab_bar_renders_without_panicking() {
         let context = Context::default();
         let mut item_count = 0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let items = vec![NavigationItem::new("Home"), NavigationItem::new("Files")];
                 item_count = TabBar {
                     items: &items,
@@ -207,6 +207,7 @@ mod tests {
                 .len();
             });
         });
+        output.drop_without_applying_deltas();
         assert_eq!(item_count, 2);
     }
 
@@ -214,8 +215,8 @@ mod tests {
     fn secondary_tab_bar_renders_without_panicking() {
         let context = Context::default();
         let mut item_count = 0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let items = vec![NavigationItem::new("Home"), NavigationItem::new("Files")];
                 item_count = SecondaryTabBar {
                     items: &items,
@@ -226,6 +227,7 @@ mod tests {
                 .len();
             });
         });
+        output.drop_without_applying_deltas();
         assert_eq!(item_count, 2);
     }
 }

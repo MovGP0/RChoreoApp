@@ -50,12 +50,13 @@ fn main_page_host_forwarding_spec() {
                     Rc::new(RefCell::new(Vec::new()));
                 let captured_for_draw = Rc::clone(&captured);
 
-                let _ = context.run(egui::RawInput::default(), |ctx| {
-                    egui::CentralPanel::default().show(ctx, |ui| {
+                let output = context.run_ui(egui::RawInput::default(), |root| {
+                    egui::CentralPanel::default().show(root, |ui| {
                         let actions = crate::choreo_main::ui::draw(ui, &state);
                         captured_for_draw.borrow_mut().extend(actions);
                     });
                 });
+                output.drop_without_applying_deltas();
 
                 let actions = captured.borrow();
                 let mut errors = Vec::new();

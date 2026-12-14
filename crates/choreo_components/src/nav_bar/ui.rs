@@ -164,7 +164,7 @@ pub fn draw(ui: &mut Ui, state: &NavBarState) -> Vec<NavBarAction> {
 
             let selected_mode_index = components::mode_dropdown(
                 ui,
-                egui::Id::new("nav_bar_mode_dropdown"),
+                egui::Id::unique("nav_bar_mode_dropdown"),
                 Some(previous_mode_index),
                 &mode_option_labels(&strings),
                 state.is_mode_selection_enabled,

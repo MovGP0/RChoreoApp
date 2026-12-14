@@ -411,7 +411,7 @@ fn draw_audio_backend_card(
             .collect::<Vec<_>>();
         let response = components::mode_dropdown(
             ui,
-            egui::Id::new("settings_audio_backend_dropdown"),
+            egui::Id::unique("settings_audio_backend_dropdown"),
             Some(selected_index),
             labels.as_slice(),
             true,
@@ -513,7 +513,7 @@ fn draw_theme_mode_dropdown(
     let selected_index = selected_theme_mode_dropdown_index(state);
     let response = components::mode_dropdown(
         ui,
-        egui::Id::new("settings_theme_mode_dropdown"),
+        egui::Id::unique("settings_theme_mode_dropdown"),
         Some(selected_index),
         label_refs.as_slice(),
         true,
@@ -541,7 +541,7 @@ fn draw_material_theme_variant_dropdown(
     let selected_index = selected_material_theme_variant_dropdown_index(state);
     let response = components::mode_dropdown(
         ui,
-        egui::Id::new("settings_material_theme_variant_dropdown"),
+        egui::Id::unique("settings_material_theme_variant_dropdown"),
         Some(selected_index),
         label_refs.as_slice(),
         true,

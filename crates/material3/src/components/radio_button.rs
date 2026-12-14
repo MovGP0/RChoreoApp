@@ -153,13 +153,14 @@ mod tests {
     fn radio_button_renders_without_panicking() {
         let context = Context::default();
         let mut size = 0.0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let mut radio = RadioButton::default();
                 let response = radio.show(ui);
                 size = response.rect.width().min(response.rect.height());
             });
         });
+        output.drop_without_applying_deltas();
         assert!(size >= 40.0);
     }
 
@@ -167,13 +168,14 @@ mod tests {
     fn radio_button_tile_renders_without_panicking() {
         let context = Context::default();
         let mut height = 0.0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let mut tile = RadioButtonTile::new("Option");
                 let response = tile.show(ui);
                 height = response.rect.height();
             });
         });
+        output.drop_without_applying_deltas();
         assert!(height >= 72.0);
     }
 }

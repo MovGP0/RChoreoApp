@@ -210,8 +210,8 @@ mod tests {
         let context = Context::default();
         let mut item_count = 0;
         let mut changed_to = None;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let mut items = vec![NavigationItem::new("Home"), NavigationItem::new("Settings")];
                 items[0].icon = Some(Image::new(egui::include_image!(
                     "../../assets/icons/Home.svg"
@@ -225,6 +225,7 @@ mod tests {
                 changed_to = response.changed_to;
             });
         });
+        output.drop_without_applying_deltas();
         assert_eq!(item_count, 2);
         assert_eq!(changed_to, None);
     }

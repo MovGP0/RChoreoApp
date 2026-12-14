@@ -54,28 +54,28 @@ impl AppShellStore {
         &self.state
     }
 
-    pub fn ui(&mut self, context: &Context) {
-        self.dispatch_with_context(AppShellAction::FrameStarted, context);
+    pub fn ui(&mut self, ui: &mut egui::Ui) {
+        self.dispatch_with_context(AppShellAction::FrameStarted, ui.ctx());
 
         if self.state.show_splash_screen {
             let main_page_state = self.runtime.snapshot_main_page_state();
             self.runtime
-                .apply_main_page_theme(context, &main_page_state);
-            ui::draw_splash(context, &self.state, &main_page_state);
-            self.dispatch_with_context(AppShellAction::SplashPresented, context);
+                .apply_main_page_theme(ui.ctx(), &main_page_state);
+            ui::draw_splash(ui, &self.state, &main_page_state);
+            self.dispatch_with_context(AppShellAction::SplashPresented, ui.ctx());
             return;
         }
 
         let mut request_audio_repaint = self.runtime.tick_audio_runtime();
         let main_page_state = self.runtime.snapshot_main_page_state();
         self.runtime
-            .apply_main_page_theme(context, &main_page_state);
-        let actions = ui::draw_main_page(context, &main_page_state);
+            .apply_main_page_theme(ui.ctx(), &main_page_state);
+        let actions = ui::draw_main_page(ui, &main_page_state);
         self.runtime.dispatch_main_page_actions(actions);
 
         request_audio_repaint |= self.runtime.audio_runtime_is_active();
         if request_audio_repaint {
-            context.request_repaint_after(Duration::from_millis(16));
+            ui.ctx().request_repaint_after(Duration::from_millis(16));
         }
     }
 
@@ -116,17 +116,19 @@ mod app_shell_store_spec {
         let context = egui::Context::default();
         let mut shell = AppShellStore::new("ChoreoApp");
 
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            shell.ui(ctx);
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            shell.ui(root);
         });
+        output.drop_without_applying_deltas();
 
         assert!(shell.state().is_main_page_initialized);
         assert!(shell.state().is_typography_initialized);
         assert!(!shell.state().show_splash_screen);
 
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            shell.ui(ctx);
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            shell.ui(root);
         });
+        output.drop_without_applying_deltas();
 
         assert!(!shell.state().show_splash_screen);
     }
@@ -168,9 +170,10 @@ mod app_shell_store_spec {
         let context = egui::Context::default();
         let mut shell = AppShellStore::new("ChoreoApp");
 
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            shell.ui(ctx);
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            shell.ui(root);
         });
+        output.drop_without_applying_deltas();
 
         shell.runtime.dispatch_main_page_actions(vec![
             crate::choreo_main::actions::ChoreoMainAction::SettingsAction(
@@ -195,11 +198,12 @@ mod app_shell_store_spec {
             main_page_state.settings_state.theme_mode,
         );
 
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            shell.ui(ctx);
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            shell.ui(root);
         });
+        output.drop_without_applying_deltas();
 
-        let visuals = context.style().visuals.clone();
+        let visuals = context.global_style().visuals.clone();
         assert!(visuals.dark_mode);
         assert_eq!(
             egui_material3::get_global_color("primary"),

@@ -35,14 +35,15 @@ mod tests {
         let context = Context::default();
         let mut state = ScrollViewState::default();
         let mut viewport_height = 0.0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let response = ListView::new(&mut state).show(ui, |ui| {
                     ui.add_sized([200.0, 120.0], egui::Label::new("row"));
                 });
                 viewport_height = response.viewport_rect.height();
             });
         });
+        output.drop_without_applying_deltas();
         assert!(viewport_height > 0.0);
     }
 }

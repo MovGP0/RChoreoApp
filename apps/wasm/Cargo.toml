@@ -14,16 +14,13 @@ crate-type = ["cdylib"]
 [package.metadata.wasm-pack.profile.release]
 wasm-opt = false
 
-[dependencies]
-eframe = "0.33.3"
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+eframe = { workspace = true, features = ["default"] }
 egui.workspace = true
-egui-material3.workspace = true
 choreo_components.workspace = true
 log.workspace = true
-
-[target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen.workspace = true
-wasm-bindgen-futures = "0.4"
-console_error_panic_hook = "0.1"
-console_log = "1"
+wasm-bindgen-futures = "0.4.80"
+console_error_panic_hook = "0.1.7"
+console_log = "1.1.0"
 web-sys = { workspace = true, features = ["Document", "Element", "HtmlCanvasElement", "Window", "console"] }

@@ -87,11 +87,12 @@ fn draw_uses_selection_thumb_size_and_stroke_settings() {
     state.selection_stroke_thickness = 3.0;
     state.selection_stroke_color = Color32::from_rgb(4, 5, 6);
 
-    let output = context.run(egui::RawInput::default(), |ctx| {
-        egui::CentralPanel::default().show(ctx, |ui| {
+    let mut output = context.run_ui(egui::RawInput::default(), |root| {
+        egui::CentralPanel::default().show(root, |ui| {
             let _ = ui::draw(ui, &state);
         });
     });
+    output.textures_delta.clear();
 
     let mut saw_thumb_fill = false;
     let mut saw_thumb_stroke = false;

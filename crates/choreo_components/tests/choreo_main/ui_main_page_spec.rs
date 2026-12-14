@@ -62,11 +62,12 @@ fn ui_main_page_spec() {
             let state = ChoreoMainState::default();
             let context = egui::Context::default();
 
-            let _ = context.run(egui::RawInput::default(), |ctx| {
-                egui::CentralPanel::default().show(ctx, |ui| {
+            let output = context.run_ui(egui::RawInput::default(), |root| {
+                egui::CentralPanel::default().show(root, |ui| {
                     let _ = crate::choreo_main::ui::draw(ui, &state);
                 });
             });
+            output.drop_without_applying_deltas();
         });
 
         spec.it("exposes all main page interaction labels", |_| {

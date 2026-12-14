@@ -63,12 +63,12 @@ pub struct SearchBar<'a> {
 impl<'a> SearchBar<'a> {
     #[must_use]
     pub fn new(
-        id_source: impl std::hash::Hash,
+        id_source: impl std::hash::Hash + std::fmt::Debug,
         text: &'a mut String,
         items: &'a [ListItem],
     ) -> Self {
         Self {
-            id: Id::new(id_source),
+            id: Id::unique(id_source),
             leading_icon: Some(default_menu_icon()),
             trailing_icon: None,
             avatar_icon: None,
@@ -261,7 +261,7 @@ impl<'a> SearchBar<'a> {
                                 ),
                                 TextEdit::singleline(self.text)
                                     .id(text_edit_id)
-                                    .frame(false)
+                                    .frame(egui::Frame::NONE)
                                     .hint_text(self.placeholder_text.as_ref()),
                             );
                             text_changed = text_response.changed();
@@ -410,8 +410,8 @@ mod tests {
         let items = [ListItem::new("Result")];
         let mut state = SearchBarState::default();
         let mut positive = false;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let response = SearchBar::new("search", &mut text, &items)
                     .placeholder_text("Search")
                     .empty_text("Nothing found")
@@ -420,6 +420,7 @@ mod tests {
                 positive = response.response.rect.height() >= 56.0;
             });
         });
+        output.drop_without_applying_deltas();
         assert!(positive);
     }
 
@@ -435,8 +436,8 @@ mod tests {
         let items = [item];
         let mut state = SearchBarState::default();
         let mut positive = false;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let response = SearchBar::new("search-tile", &mut text, &items)
                     .placeholder_text("Search")
                     .empty_text("Nothing found")
@@ -447,6 +448,7 @@ mod tests {
                 positive = response.response.rect.width() > 0.0;
             });
         });
+        output.drop_without_applying_deltas();
         assert!(positive);
     }
 }

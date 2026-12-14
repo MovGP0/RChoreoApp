@@ -25,8 +25,8 @@ impl AndroidEguiApp {
 
 #[cfg(target_os = "android")]
 impl eframe::App for AndroidEguiApp {
-    fn update(&mut self, context: &egui::Context, _frame: &mut eframe::Frame) {
-        self.shell.ui(context);
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        self.shell.ui(ui);
     }
 }
 

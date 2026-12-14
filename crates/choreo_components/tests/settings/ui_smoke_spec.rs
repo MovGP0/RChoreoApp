@@ -61,11 +61,12 @@ fn assert_no_errors(errors: Vec<String>) {
 fn settings_ui_draw_executes_without_panicking() {
     let state = SettingsState::default();
     let context = egui::Context::default();
-    let _ = context.run(egui::RawInput::default(), |ctx| {
-        egui::CentralPanel::default().show(ctx, |ui| {
+    let output = context.run_ui(egui::RawInput::default(), |root| {
+        egui::CentralPanel::default().show(root, |ui| {
             let _ = crate::settings::ui::draw(ui, &state);
         });
     });
+    output.drop_without_applying_deltas();
 }
 
 #[test]

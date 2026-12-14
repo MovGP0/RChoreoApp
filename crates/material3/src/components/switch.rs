@@ -194,12 +194,13 @@ mod tests {
     fn switch_renders_without_panicking() {
         let context = Context::default();
         let mut size = 0.0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let response = Switch::new().show(ui);
                 size = response.response.rect.width();
             });
         });
+        output.drop_without_applying_deltas();
         assert!(size >= 52.0);
     }
 
@@ -207,8 +208,8 @@ mod tests {
     fn switch_supports_icons() {
         let context = Context::default();
         let mut size = 0.0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let response = Switch {
                     checked: true,
                     on_icon: Some(Image::new(egui::include_image!(
@@ -220,6 +221,7 @@ mod tests {
                 size = response.response.rect.height();
             });
         });
+        output.drop_without_applying_deltas();
         assert!(size >= 32.0);
     }
 }

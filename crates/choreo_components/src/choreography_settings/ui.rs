@@ -218,7 +218,7 @@ fn draw_floor_section(
     let grid_resolution_dropdown_width = ui.available_width();
     selected_grid_index = mode_dropdown(
         ui,
-        Id::new(GRID_RESOLUTION_DROPDOWN_ID),
+        Id::unique(GRID_RESOLUTION_DROPDOWN_ID),
         selected_grid_index,
         grid_resolution_labels.as_slice(),
         !state.grid_size_options.is_empty(),
@@ -482,7 +482,7 @@ fn draw_settings_card(
         let rect = response.response.rect;
         let layer_id = LayerId::new(
             Order::Debug,
-            Id::new((
+            Id::unique((
                 "choreography_settings_card_debug_size",
                 rect.min.x.to_bits(),
                 rect.min.y.to_bits(),

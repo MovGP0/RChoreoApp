@@ -17,5 +17,3 @@ impl HapticFeedback for NoopHapticFeedback {
 
     fn perform_click(&self) {}
 }
-
-pub type PlatformHapticFeedback = NoopHapticFeedback;

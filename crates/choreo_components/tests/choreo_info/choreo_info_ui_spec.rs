@@ -90,12 +90,13 @@ fn transparency_percentage_text_rounds_like_slint_math_round() {
 fn transparency_draw_renders_shared_label_and_percentage() {
     let context = egui::Context::default();
     let mut errors = Vec::new();
-    let output = context.run(egui::RawInput::default(), |ctx| {
-        egui::CentralPanel::default().show(ctx, |ui| {
+    let mut output = context.run_ui(egui::RawInput::default(), |root| {
+        egui::CentralPanel::default().show(root, |ui| {
             let action = draw_transparency(ui, 0.42, "Transparency");
             check_eq!(errors, action, None::<ChoreoInfoAction>);
         });
     });
+    output.textures_delta.clear();
 
     let mut found_transparency = false;
     for clipped in output.shapes {
@@ -150,11 +151,12 @@ fn choreo_info_ui_draw_handles_all_information_inputs() {
     let mut errors = Vec::new();
     let mut actions = Vec::new();
 
-    let _ = context.run(egui::RawInput::default(), |ctx| {
-        egui::CentralPanel::default().show(ctx, |ui| {
+    let output = context.run_ui(egui::RawInput::default(), |root| {
+        egui::CentralPanel::default().show(root, |ui| {
             actions = draw(ui, &state, &labels);
         });
     });
+    output.drop_without_applying_deltas();
 
     check_eq!(errors, actions, Vec::<ChoreoInfoAction>::new());
     assert_no_errors(errors);

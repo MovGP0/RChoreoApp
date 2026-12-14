@@ -107,8 +107,8 @@ fn dancer_settings_page_control_spec() {
                 let mut observed_available = None;
                 let mut errors = Vec::new();
 
-                let _ = context.run(egui::RawInput::default(), |ctx| {
-                    egui::CentralPanel::default().show(ctx, |ui| {
+                let output = context.run_ui(egui::RawInput::default(), |root| {
+                    egui::CentralPanel::default().show(root, |ui| {
                         let _ =
                             ui.scope_builder(egui::UiBuilder::new().max_rect(scoped_rect), |ui| {
                                 ui.allocate_space(egui::vec2(
@@ -120,6 +120,7 @@ fn dancer_settings_page_control_spec() {
                             });
                     });
                 });
+                output.drop_without_applying_deltas();
 
                 check_eq!(errors, observed_shell, Some(scoped_rect));
                 check!(

@@ -37,20 +37,19 @@ impl DesktopEguiApp {
 }
 
 impl eframe::App for DesktopEguiApp {
-    fn update(&mut self, context: &egui::Context, _frame: &mut eframe::Frame) {
-        let dropped_paths = context.input(|input| {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let dropped_paths = ui.input(|input| {
             input
                 .raw
                 .dropped_files
                 .iter()
-                .filter_map(|file| file.path.as_ref())
-                .map(|path| path.to_string_lossy().into_owned())
+                .map(|file| file.path().to_string_lossy().into_owned())
                 .collect::<Vec<_>>()
         });
         for file_path in dropped_paths {
             self.shell.route_external_file_path(&file_path);
         }
-        self.shell.ui(context);
+        self.shell.ui(ui);
     }
 }
 

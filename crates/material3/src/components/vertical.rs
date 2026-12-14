@@ -64,8 +64,8 @@ mod tests {
     fn vertical_renders_without_panicking() {
         let context = Context::default();
         let mut min_height = 0.0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let response = Vertical::new().show(ui, |ui| {
                     ui.label("A");
                     ui.label("B");
@@ -73,6 +73,7 @@ mod tests {
                 min_height = response.response.rect.height();
             });
         });
+        output.drop_without_applying_deltas();
         assert!(min_height > 0.0);
     }
 }

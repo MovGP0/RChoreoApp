@@ -78,7 +78,7 @@ pub fn draw(ui: &mut Ui, state: &ChoreoMainState) -> Vec<ChoreoMainAction> {
     let audio_panel_height = audio_panel_height_px(state.is_audio_player_open);
     let top_bar_rect = top_bar_rect(page_rect);
     let drawer_host_rect = drawer_host_rect(page_rect, audio_panel_height);
-    egui::Area::new(egui::Id::new("main_page_top_bar"))
+    egui::Area::new(egui::Id::unique("main_page_top_bar"))
         .order(top_bar_layer_order())
         .fixed_pos(top_bar_rect.min)
         .show(ui.ctx(), |ui| {
@@ -148,7 +148,7 @@ pub fn draw(ui: &mut Ui, state: &ChoreoMainState) -> Vec<ChoreoMainAction> {
 
     if state.is_audio_player_open {
         let audio_rect = audio_panel_rect(page_rect, audio_panel_height);
-        egui::Area::new(egui::Id::new("main_page_audio_host"))
+        egui::Area::new(egui::Id::unique("main_page_audio_host"))
             .order(audio_panel_layer_order())
             .fixed_pos(audio_rect.min)
             .show(ui.ctx(), |ui| {

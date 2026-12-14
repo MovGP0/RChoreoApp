@@ -207,8 +207,8 @@ mod tests {
     fn menu_inner_renders_without_panicking() {
         let context = Context::default();
         let mut item_count = 0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let items = vec![MenuItem::new("Open"), MenuItem::new("Save")];
                 let response = MenuInner {
                     items: &items,
@@ -219,6 +219,7 @@ mod tests {
                 item_count = response.item_responses.len();
             });
         });
+        output.drop_without_applying_deltas();
         assert_eq!(item_count, 2);
     }
 
@@ -226,13 +227,13 @@ mod tests {
     fn popup_menu_renders_without_panicking() {
         let context = Context::default();
         let mut popup_open = false;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let (_, anchor) = ui.allocate_exact_size(vec2(200.0, 56.0), Sense::click());
-                egui::Popup::open_id(ui.ctx(), Id::new("menu-popup"));
+                egui::Popup::open_id(ui.ctx(), Id::unique("menu-popup"));
                 let items = vec![MenuItem::new("Open"), MenuItem::new("Save")];
                 popup_open = PopupMenu {
-                    id: Id::new("menu-popup"),
+                    id: Id::unique("menu-popup"),
                     items: &items,
                     current_index: None,
                     width: 200.0,
@@ -241,6 +242,7 @@ mod tests {
                 .popup_open;
             });
         });
+        output.drop_without_applying_deltas();
         assert!(popup_open);
     }
 
@@ -248,11 +250,12 @@ mod tests {
     fn divider_helper_stays_available_for_menu_composition() {
         let context = Context::default();
         let mut divider_height = 0.0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 divider_height = draw_horizontal_divider(ui).rect.height();
             });
         });
+        output.drop_without_applying_deltas();
         assert!(divider_height >= 1.0);
     }
 }

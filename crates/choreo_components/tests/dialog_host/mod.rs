@@ -54,8 +54,8 @@ fn draw_close_requested_in_bounds(
     };
 
     let mut close_requested = false;
-    let _ = context.run(raw_input, |ctx| {
-        let response = egui::CentralPanel::default().show(ctx, |ui| {
+    let output = context.run_ui(raw_input, |root| {
+        let response = egui::CentralPanel::default().show(root, |ui| {
             ui.set_min_size(egui::vec2(200.0, 200.0));
             ui::draw_dialog_host(
                 ui,
@@ -76,6 +76,7 @@ fn draw_close_requested_in_bounds(
         });
         close_requested = response.inner;
     });
+    output.drop_without_applying_deltas();
     close_requested
 }
 

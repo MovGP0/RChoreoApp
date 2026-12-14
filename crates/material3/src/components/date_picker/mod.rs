@@ -248,7 +248,7 @@ fn draw_month_row(ui: &mut Ui, popup_state: &mut DatePickerPopupState) {
 
 fn draw_calendar_grid(ui: &mut Ui, popup_state: &mut DatePickerPopupState) {
     let today = today_value();
-    Grid::new(ui.id().with("calendar"))
+    Grid::new(ui.scope_id().with("calendar"))
         .spacing(vec2(0.0, 0.0))
         .show(ui, |ui| {
             for label in WEEKDAY_LABELS {
@@ -300,7 +300,7 @@ fn draw_calendar_grid(ui: &mut Ui, popup_state: &mut DatePickerPopupState) {
 fn draw_year_grid(ui: &mut Ui, popup_state: &mut DatePickerPopupState) {
     let start_year =
         popup_state.display_date.year - ((YEAR_GRID_COLUMNS * YEAR_GRID_ROWS) as i32 / 2);
-    Grid::new(ui.id().with("years"))
+    Grid::new(ui.scope_id().with("years"))
         .spacing(vec2(12.0, 12.0))
         .show(ui, |ui| {
             for index in 0..(YEAR_GRID_COLUMNS * YEAR_GRID_ROWS) {

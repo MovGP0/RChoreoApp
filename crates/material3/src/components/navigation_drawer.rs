@@ -153,7 +153,7 @@ impl<'a> ModalNavigationDrawer<'a> {
     pub fn show(
         self,
         ctx: &Context,
-        id_source: impl std::hash::Hash,
+        id_source: impl std::hash::Hash + std::fmt::Debug,
         available_rect: Rect,
     ) -> ModalNavigationDrawerResponse {
         let mut selected = None;
@@ -434,8 +434,8 @@ mod tests {
         let mut item_count = 0;
         let groups = demo_groups();
 
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let response = NavigationDrawer::new("Browse", &groups)
                     .current_selection(0, 1)
                     .show(ui);
@@ -443,6 +443,7 @@ mod tests {
                 item_count = response.item_responses.len();
             });
         });
+        output.drop_without_applying_deltas();
 
         assert!(width >= 360.0);
         assert_eq!(item_count, 3);
@@ -454,18 +455,19 @@ mod tests {
         let mut backdrop_width = 0.0;
         let groups = demo_groups();
 
-        let _ = context.run(egui::RawInput::default(), |ctx| {
+        let output = context.run_pass(egui::RawInput::default(), |ctx| {
             let response = ModalNavigationDrawer::new(Cow::Borrowed("Browse"), &groups)
                 .current_selection(1, 0)
                 .position(DrawerPosition::Right)
                 .size(vec2(360.0, 480.0))
                 .show(
                     ctx,
-                    Id::new("navigation_drawer_test"),
+                    Id::unique("navigation_drawer_test"),
                     Rect::from_min_size(pos2(0.0, 0.0), vec2(800.0, 600.0)),
                 );
             backdrop_width = response.backdrop_response.rect.width();
         });
+        output.drop_without_applying_deltas();
 
         assert!(backdrop_width >= 800.0);
     }

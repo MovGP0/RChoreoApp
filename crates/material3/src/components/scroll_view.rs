@@ -107,8 +107,8 @@ impl MaterialScrollArea {
     }
 
     #[must_use]
-    pub fn id_salt(mut self, id_salt: impl Hash) -> Self {
-        self.id = Some(Id::new(&id_salt));
+    pub fn id_salt(mut self, id_salt: impl Hash + std::fmt::Debug) -> Self {
+        self.id = Some(Id::unique(&id_salt));
         self.scroll_area = self.scroll_area.id_salt(id_salt);
         self
     }
@@ -164,7 +164,7 @@ impl MaterialScrollArea {
             wrapper_id,
             output.inner_rect,
             output.content_size.y,
-            output.state.offset.y,
+            output.state.clamped_offset().y,
         );
         ui.ctx().set_transform_layer(
             stretch_layer_id,
@@ -233,7 +233,7 @@ impl<'a> ScrollView<'a> {
         self.state.visible_height = viewport.height();
         self.state.viewport_x = viewport.min.x;
         self.state.viewport_y = viewport.min.y;
-        self.state.has_focus = ui.memory(|memory| memory.has_focus(ui.id()));
+        self.state.has_focus = ui.memory(|memory| memory.has_focus(ui.scope_id()));
     }
 
     fn update_viewport_extent(&mut self, ui: &Ui) {
@@ -406,13 +406,14 @@ mod tests {
     fn scroll_view_reports_visible_viewport_size() {
         let context = Context::default();
         let mut state = ScrollViewState::default();
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let _ = ScrollView::new(&mut state).show(ui, |ui| {
                     ui.add_sized([200.0, 120.0], egui::Label::new("content"));
                 });
             });
         });
+        output.drop_without_applying_deltas();
         assert!(state.visible_width > 0.0);
         assert!(state.visible_height > 0.0);
     }

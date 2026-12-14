@@ -159,12 +159,13 @@ mod tests {
     fn list_tile_renders_without_panicking() {
         let context = Context::default();
         let mut positive = false;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let response = ListTile::new("Example").show(ui, |_| {});
                 positive = response.rect.height() > 0.0;
             });
         });
+        output.drop_without_applying_deltas();
         assert!(positive);
     }
 }

@@ -346,7 +346,7 @@ fn draw_search_bar(
                         .add_sized(
                             vec2(text_edit_width, ui.spacing().interact_size.y),
                             egui::TextEdit::singleline(&mut search)
-                                .frame(false)
+                                .frame(egui::Frame::NONE)
                                 .hint_text(view_model.placeholder_text.as_str()),
                         )
                         .changed();

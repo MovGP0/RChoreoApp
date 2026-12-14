@@ -177,13 +177,14 @@ mod tests {
     fn slider_renders_without_panicking() {
         let context = Context::default();
         let mut width = 0.0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let mut slider = Slider::new(25.0, 0.0..=100.0);
                 let response = slider.show(ui);
                 width = response.response.rect.width();
             });
         });
+        output.drop_without_applying_deltas();
         assert!(width > 0.0);
     }
 }

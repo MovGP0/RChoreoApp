@@ -10,9 +10,10 @@ fn drawer_host_ui_draw_executes_without_panicking() {
     };
 
     let context = egui::Context::default();
-    let _ = context.run(egui::RawInput::default(), |ctx| {
-        egui::CentralPanel::default().show(ctx, |ui| {
+    let output = context.run_ui(egui::RawInput::default(), |root| {
+        egui::CentralPanel::default().show(root, |ui| {
             let _ = draw(ui, &state);
         });
     });
+    output.drop_without_applying_deltas();
 }

@@ -113,8 +113,8 @@ mod tests {
     fn bottom_app_bar_renders_without_panicking() {
         let context = Context::default();
         let mut icon_count = 0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let content = BottomAppBar {
                     icon_buttons: &[],
                     fab_icon: None::<Image<'static>>,
@@ -123,6 +123,7 @@ mod tests {
                 icon_count = response.icon_button_responses.len();
             });
         });
+        output.drop_without_applying_deltas();
         assert_eq!(icon_count, 0);
     }
 }

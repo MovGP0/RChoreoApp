@@ -88,7 +88,7 @@ pub fn draw(ui: &mut Ui, state: &DancerSettingsPageState) -> Vec<DancerSettingsP
             let page_rect = shell_rect(ui);
             let top_bar_rect = top_bar_rect(page_rect);
 
-            Area::new(Id::new("dancer_settings_page_top_bar"))
+            Area::new(Id::unique("dancer_settings_page_top_bar"))
                 .order(Order::Foreground)
                 .fixed_pos(top_bar_rect.min)
                 .show(ui.ctx(), |ui| {
@@ -372,7 +372,7 @@ fn draw_dancer_card(
         let role_label_refs = role_labels.iter().map(String::as_str).collect::<Vec<_>>();
         let role_response = components::mode_dropdown(
             ui,
-            egui::Id::new("dancer_settings_role"),
+            egui::Id::unique("dancer_settings_role"),
             if state.roles.is_empty() {
                 None
             } else {
@@ -427,7 +427,7 @@ fn draw_dancer_card(
         let icon_label_refs = icon_labels.iter().map(String::as_str).collect::<Vec<_>>();
         if let Some(next_selected_icon) = components::mode_dropdown(
             ui,
-            egui::Id::new("dancer_settings_icon"),
+            egui::Id::unique("dancer_settings_icon"),
             if state.icon_options.is_empty() {
                 None
             } else {
@@ -494,7 +494,7 @@ fn draw_swap_card(
         let dancer_label_refs = dancer_labels.iter().map(String::as_str).collect::<Vec<_>>();
         if let Some(from_index_mut) = components::mode_dropdown(
             ui,
-            egui::Id::new("dancer_settings_swap_from"),
+            egui::Id::unique("dancer_settings_swap_from"),
             if state.dancers.is_empty() {
                 None
             } else {
@@ -524,7 +524,7 @@ fn draw_swap_card(
             .unwrap_or(0);
         if let Some(to_index_mut) = components::mode_dropdown(
             ui,
-            egui::Id::new("dancer_settings_swap_to"),
+            egui::Id::unique("dancer_settings_swap_to"),
             if state.dancers.is_empty() {
                 None
             } else {

@@ -2,7 +2,7 @@
 
 ## Toolchain
 
-This workspace uses Rust 2024 edition crates and declares `rust-version = "1.96"` as its MSRV in the root `Cargo.toml`. Use Rust 1.96 or newer for local builds.
+This workspace uses Rust 2024 edition crates and declares `rust-version = "1.100.1"` as its MSRV in the root `Cargo.toml`. Use Rust 1.100.1 or newer for local builds.
 
 ## Release Builds
 

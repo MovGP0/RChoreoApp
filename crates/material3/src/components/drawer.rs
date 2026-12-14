@@ -145,19 +145,19 @@ impl<'a> ModalDrawer<'a> {
     pub fn show<R>(
         self,
         ctx: &Context,
-        id_source: impl std::hash::Hash,
+        id_source: impl std::hash::Hash + std::fmt::Debug,
         available_rect: egui::Rect,
         add_contents: impl FnOnce(&mut Ui) -> R,
     ) -> ModalDrawerResponse<R> {
-        let palette = material_palette_for_visuals(&ctx.style().visuals);
+        let palette = material_palette_for_visuals(&ctx.global_style().visuals);
         let drawer_width = self.size.x.max(material_style_metrics().sizes.size_360);
         let drawer_height = if self.size.y > 0.0 {
             self.size.y
         } else {
             available_rect.height()
         };
-        let backdrop_id = Id::new(("material_modal_drawer_backdrop", &id_source));
-        let drawer_id = Id::new(("material_modal_drawer_panel", id_source));
+        let backdrop_id = Id::unique(("material_modal_drawer_backdrop", &id_source));
+        let drawer_id = Id::unique(("material_modal_drawer_panel", id_source));
 
         let backdrop_response = Area::new(backdrop_id)
             .order(Order::Foreground)
@@ -225,12 +225,13 @@ mod tests {
     fn drawer_header_renders_without_panicking() {
         let context = Context::default();
         let mut height = 0.0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let response = DrawerHeader::new("Scenes").show(ui);
                 height = response.rect.height();
             });
         });
+        output.drop_without_applying_deltas();
         assert!(height >= 56.0);
     }
 
@@ -238,14 +239,15 @@ mod tests {
     fn drawer_renders_without_panicking() {
         let context = Context::default();
         let mut width = 0.0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let response = Drawer::new("Scenes").show(ui, |ui| {
                     ui.label("Item");
                 });
                 width = response.response.rect.width();
             });
         });
+        output.drop_without_applying_deltas();
         assert!(width >= 360.0);
     }
 
@@ -253,7 +255,7 @@ mod tests {
     fn modal_drawer_renders_without_panicking() {
         let context = Context::default();
         let mut width = 0.0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
+        let output = context.run_pass(egui::RawInput::default(), |ctx| {
             let available = egui::Rect::from_min_size(pos2(0.0, 0.0), vec2(800.0, 600.0));
             let response = ModalDrawer {
                 title: Cow::Borrowed("Scenes"),
@@ -265,6 +267,7 @@ mod tests {
             });
             width = response.backdrop_response.rect.width();
         });
+        output.drop_without_applying_deltas();
         assert!(width >= 800.0);
     }
 }

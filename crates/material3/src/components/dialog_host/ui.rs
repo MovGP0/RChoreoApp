@@ -66,7 +66,7 @@ pub fn draw_dialog_host_with_panel(
 
     let host_rect = ui.max_rect();
     let panel_rect = dialog_panel_rect(host_rect, props.dialog_margin);
-    let close_requested = Area::new(Id::new((props.id_source, "overlay")))
+    let close_requested = Area::new(Id::unique((props.id_source, "overlay")))
         .order(Order::Foreground)
         .fixed_pos(host_rect.min)
         .show(ui.ctx(), |ui| {
@@ -101,7 +101,7 @@ pub fn draw_dialog_host_with_panel(
         })
         .inner;
 
-    Area::new(Id::new((props.id_source, "panel")))
+    Area::new(Id::unique((props.id_source, "panel")))
         .order(Order::Foreground)
         .fixed_pos(panel_rect.min)
         .show(ui.ctx(), |ui| {

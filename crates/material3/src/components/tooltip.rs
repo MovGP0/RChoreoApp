@@ -33,7 +33,7 @@ impl<'a> ToolTip<'a> {
     pub fn show(self, ui: &mut Ui, anchor: Pos2) -> Response {
         let palette = material_palette_for_visuals(ui.visuals());
         let width = self.max_width;
-        egui::Area::new(Id::new((
+        egui::Area::new(Id::unique((
             "material_tooltip",
             anchor.x.to_bits(),
             anchor.y.to_bits(),
@@ -79,12 +79,13 @@ mod tests {
     fn tooltip_renders_without_panicking() {
         let context = Context::default();
         let mut size = 0.0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let response = ToolTip::new("Tooltip").show(ui, pos2(24.0, 24.0));
                 size = response.rect.width().max(response.rect.height());
             });
         });
+        output.drop_without_applying_deltas();
         assert!(size > 0.0);
     }
 }

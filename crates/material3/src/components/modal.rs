@@ -17,7 +17,7 @@ impl Modal {
     pub fn show<R>(self, ui: &mut Ui, add_contents: impl FnOnce(&mut Ui) -> R) -> ModalResponse<R> {
         let palette = material_palette_for_visuals(ui.visuals());
         let rect = ui.max_rect();
-        let response = ui.interact(rect, ui.id().with("material_modal"), Sense::click());
+        let response = ui.interact(rect, ui.scope_id().with("material_modal"), Sense::click());
         ui.painter().rect_filled(
             rect,
             egui::CornerRadius::ZERO,
@@ -40,14 +40,15 @@ mod tests {
     fn modal_renders_overlay_without_panicking() {
         let context = Context::default();
         let mut width = 0.0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let response = Modal.show(ui, |ui| {
                     ui.label("Dialog content");
                 });
                 width = response.response.rect.width();
             });
         });
+        output.drop_without_applying_deltas();
         assert!(width > 0.0);
     }
 }

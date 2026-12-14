@@ -77,7 +77,7 @@ pub fn draw_with_slots(
     let host_rect = ui.max_rect();
     let layout = compute_layout(host_rect, state);
 
-    Area::new(Id::new((id_source, "content")))
+    Area::new(Id::unique((id_source, "content")))
         .order(Order::Middle)
         .fixed_pos(layout.content_rect.min)
         .show(ui.ctx(), |ui| {
@@ -86,7 +86,7 @@ pub fn draw_with_slots(
         });
 
     if state.overlay_visible() {
-        let overlay_clicked = Area::new(Id::new((id_source, "overlay")))
+        let overlay_clicked = Area::new(Id::unique((id_source, "overlay")))
             .order(Order::Foreground)
             .fixed_pos(layout.overlay_rect.min)
             .show(ui.ctx(), |ui| {
@@ -104,7 +104,7 @@ pub fn draw_with_slots(
     }
 
     if state.inline_left || state.is_left_open {
-        Area::new(Id::new((id_source, "left_panel")))
+        Area::new(Id::unique((id_source, "left_panel")))
             .order(Order::Foreground)
             .fixed_pos(layout.left_panel_rect.min)
             .show(ui.ctx(), |ui| {
@@ -119,7 +119,7 @@ pub fn draw_with_slots(
     }
 
     if state.is_right_open {
-        Area::new(Id::new((id_source, "right_panel")))
+        Area::new(Id::unique((id_source, "right_panel")))
             .order(Order::Foreground)
             .fixed_pos(layout.right_panel_rect.min)
             .show(ui.ctx(), |ui| {

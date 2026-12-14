@@ -70,9 +70,9 @@ pub fn text_field_layout_metrics() -> TextFieldLayoutMetrics {
 
 impl<'a> TextField<'a> {
     #[must_use]
-    pub fn new(id_source: impl std::hash::Hash, text: &'a mut String) -> Self {
+    pub fn new(id_source: impl std::hash::Hash + std::fmt::Debug, text: &'a mut String) -> Self {
         Self {
-            id: Id::new(id_source),
+            id: Id::unique(id_source),
             label: Cow::Borrowed(""),
             placeholder_text: Cow::Borrowed(""),
             supporting_text: Cow::Borrowed(""),
@@ -264,7 +264,7 @@ impl<'a> TextField<'a> {
                     ui.scope_builder(UiBuilder::new().max_rect(text_rect), |ui| {
                         let mut text_edit = TextEdit::singleline(self.text)
                             .id(self.id)
-                            .frame(false)
+                            .frame(egui::Frame::NONE)
                             .desired_width(text_width)
                             .hint_text(if show_floating_label {
                                 placeholder_text.as_ref()
@@ -442,8 +442,8 @@ mod tests {
         let context = Context::default();
         let mut text = String::from("hello");
         let mut positive_height = false;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let response = TextField::new("text-field", &mut text)
                     .label("Label")
                     .placeholder_text("Placeholder")
@@ -458,6 +458,7 @@ mod tests {
                 positive_height = response.response.rect.height() >= 56.0;
             });
         });
+        output.drop_without_applying_deltas();
         assert!(positive_height);
     }
 }

@@ -40,11 +40,12 @@ fn assert_no_errors(errors: Vec<String>) {
 fn nav_bar_ui_draw_executes_without_panicking() {
     let state = NavBarState::default();
     let context = egui::Context::default();
-    let _ = context.run(egui::RawInput::default(), |ctx| {
-        egui::CentralPanel::default().show(ctx, |ui| {
+    let output = context.run_ui(egui::RawInput::default(), |root| {
+        egui::CentralPanel::default().show(root, |ui| {
             let _ = crate::nav_bar::nav_bar_component::ui::draw(ui, &state);
         });
     });
+    output.drop_without_applying_deltas();
 }
 
 #[test]
@@ -278,23 +279,25 @@ fn nav_bar_action_icons_map_to_distinct_svg_sources() {
 fn nav_bar_mode_dropdown_popup_renders_all_labels() {
     let state = NavBarState::default();
     let context = egui::Context::default();
-    let closed_output = context.run(egui::RawInput::default(), |ctx| {
-        egui::CentralPanel::default().show(ctx, |ui| {
+    let mut closed_output = context.run_ui(egui::RawInput::default(), |root| {
+        egui::CentralPanel::default().show(root, |ui| {
             ui.set_width(1280.0);
             let _ = crate::nav_bar::nav_bar_component::ui::draw(ui, &state);
         });
     });
+    closed_output.textures_delta.clear();
 
     egui::Popup::open_id(
         &context,
-        egui::Id::new("nav_bar_mode_dropdown").with("popup"),
+        egui::Id::unique("nav_bar_mode_dropdown").with("popup"),
     );
-    let open_output = context.run(egui::RawInput::default(), |ctx| {
-        egui::CentralPanel::default().show(ctx, |ui| {
+    let mut open_output = context.run_ui(egui::RawInput::default(), |root| {
+        egui::CentralPanel::default().show(root, |ui| {
             ui.set_width(1280.0);
             let _ = crate::nav_bar::nav_bar_component::ui::draw(ui, &state);
         });
     });
+    open_output.textures_delta.clear();
 
     assert!(open_output.shapes.len() > closed_output.shapes.len());
 }
@@ -303,12 +306,13 @@ fn nav_bar_mode_dropdown_popup_renders_all_labels() {
 fn nav_bar_does_not_render_extra_mode_heading_text() {
     let state = NavBarState::default();
     let context = egui::Context::default();
-    let output = context.run(egui::RawInput::default(), |ctx| {
-        egui::CentralPanel::default().show(ctx, |ui| {
+    let mut output = context.run_ui(egui::RawInput::default(), |root| {
+        egui::CentralPanel::default().show(root, |ui| {
             ui.set_width(1280.0);
             let _ = crate::nav_bar::nav_bar_component::ui::draw(ui, &state);
         });
     });
+    output.textures_delta.clear();
 
     let mut rendered_mode_heading = false;
     for clipped in output.shapes {

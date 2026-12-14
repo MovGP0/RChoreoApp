@@ -263,8 +263,8 @@ pub fn apply_text_styles(style: &Style) -> Style {
 }
 
 pub fn apply_to_context(context: &Context) {
-    let style = apply_text_styles(context.style().as_ref());
-    context.set_style(style);
+    let style = apply_text_styles(context.global_style().as_ref());
+    context.set_global_style(style);
 }
 
 #[cfg(test)]

@@ -138,9 +138,10 @@ fn audio_player_reducer_and_ui_cover_core_action_paths() {
 
     let context = egui::Context::default();
     let raw_input = egui::RawInput::default();
-    let _ = context.run(raw_input, |ctx| {
-        egui::CentralPanel::default().show(ctx, |ui| {
+    let output = context.run_ui(raw_input, |root| {
+        egui::CentralPanel::default().show(root, |ui| {
             let _ = choreo_components::audio_player::ui::draw(ui, &state);
         });
     });
+    output.drop_without_applying_deltas();
 }

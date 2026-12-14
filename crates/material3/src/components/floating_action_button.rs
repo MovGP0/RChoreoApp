@@ -108,8 +108,8 @@ mod tests {
     fn floating_action_button_renders_without_panicking() {
         let context = Context::default();
         let mut width = 0.0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 width = FloatingActionButton {
                     icon: Some(Image::new(egui::include_image!(
                         "../../assets/icons/Home.svg"
@@ -123,6 +123,7 @@ mod tests {
                 .width();
             });
         });
+        output.drop_without_applying_deltas();
         assert!(width >= 56.0);
     }
 }

@@ -50,7 +50,7 @@ fn absolute_origin_spec() {
     check_eq!(errors, layout.right_panel_rect.right(), host_rect.right());
 
     let context = egui::Context::default();
-    let output = context.run(egui::RawInput::default(), |ctx| {
+    let mut output = context.run_pass(egui::RawInput::default(), |ctx| {
         let _ = draw_with_slots_in_rect(
             ctx,
             host_rect,
@@ -63,6 +63,7 @@ fn absolute_origin_spec() {
             |_| {},
         );
     });
+    output.textures_delta.clear();
 
     check_eq!(errors, output.shapes.is_empty(), false);
 

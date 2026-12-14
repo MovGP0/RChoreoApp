@@ -8,9 +8,10 @@ fn splash_screen_rendering_seam_lives_in_host_module() {
     let state = super::splash_screen_host::ui::SplashScreenUiState::default();
     let context = egui::Context::default();
 
-    let _ = context.run(egui::RawInput::default(), |ctx| {
-        egui::CentralPanel::default().show(ctx, |ui| {
+    let output = context.run_ui(egui::RawInput::default(), |root| {
+        egui::CentralPanel::default().show(root, |ui| {
             super::splash_screen_host::ui::draw(ui, &state);
         });
     });
+    output.drop_without_applying_deltas();
 }

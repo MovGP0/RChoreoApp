@@ -33,11 +33,8 @@ launch_mode = "singleTask"
 [lib]
 crate-type = ["cdylib"]
 
-[dependencies]
-egui.workspace = true
-egui-material3.workspace = true
-choreo_components.workspace = true
-
 [target.'cfg(target_os = "android")'.dependencies]
-eframe = { version = "0.33.3", default-features = false, features = ["android-native-activity", "default_fonts", "glow"] }
+egui.workspace = true
+choreo_components.workspace = true
+eframe = { workspace = true, features = ["android-native-activity", "default_fonts", "glow"] }
 winit = { version = "0.30.13", default-features = false, features = ["android-native-activity", "rwh_06"] }

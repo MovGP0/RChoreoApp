@@ -133,58 +133,61 @@ impl<'a> ModalBottomSheet<'a> {
     pub fn show<R>(
         self,
         ctx: &Context,
-        id_source: impl std::hash::Hash,
+        id_source: impl std::hash::Hash + std::fmt::Debug,
         available_rect: egui::Rect,
         add_contents: impl FnOnce(&mut Ui) -> R,
     ) -> ModalBottomSheetResponse<R> {
-        let palette = material_palette_for_visuals(&ctx.style().visuals);
+        let palette = material_palette_for_visuals(&ctx.global_style().visuals);
         let metrics = material_style_metrics();
-        let modal = Area::new(Id::new(("material_modal_bottom_sheet_overlay", &id_source)))
-            .order(Order::Foreground)
-            .fixed_pos(available_rect.min)
-            .show(ctx, |ui| {
-                ui.set_min_size(available_rect.size());
-                Modal.show(ui, |ui| {
-                    let width = self.size.x.min(metrics.sizes.size_640).min(
-                        (available_rect.width() - 2.0 * metrics.paddings.padding_56)
-                            .max(metrics.sizes.size_200),
-                    );
-                    let origin = pos2(
-                        available_rect.center().x - width * 0.5,
-                        available_rect.bottom(),
-                    );
-                    Area::new(Id::new(("material_modal_bottom_sheet_panel", id_source)))
-                        .order(Order::Foreground)
-                        .fixed_pos(origin)
-                        .anchor(egui::Align2::LEFT_BOTTOM, vec2(0.0, 0.0))
-                        .show(ui.ctx(), |ui| {
-                            let desired_height = self.size.y.max(metrics.sizes.size_200);
-                            let (rect, _) =
-                                ui.allocate_exact_size(vec2(width, desired_height), Sense::hover());
-                            paint_elevation(
-                                ui.painter(),
-                                rect,
-                                ElevationSpec {
-                                    background: palette.surface_container_low,
-                                    border_radius: metrics.corner_radii.border_radius_16,
-                                    level: 3,
-                                    dark_mode: ui.visuals().dark_mode,
-                                },
-                                palette,
-                            );
-                            ui.scope_builder(UiBuilder::new().max_rect(rect), |ui| {
-                                BottomSheet {
-                                    size: vec2(width, desired_height),
-                                    title: self.title,
-                                }
-                                .show(ui, add_contents)
-                            })
-                            .inner
+        let modal = Area::new(Id::unique((
+            "material_modal_bottom_sheet_overlay",
+            &id_source,
+        )))
+        .order(Order::Foreground)
+        .fixed_pos(available_rect.min)
+        .show(ctx, |ui| {
+            ui.set_min_size(available_rect.size());
+            Modal.show(ui, |ui| {
+                let width = self.size.x.min(metrics.sizes.size_640).min(
+                    (available_rect.width() - 2.0 * metrics.paddings.padding_56)
+                        .max(metrics.sizes.size_200),
+                );
+                let origin = pos2(
+                    available_rect.center().x - width * 0.5,
+                    available_rect.bottom(),
+                );
+                Area::new(Id::unique(("material_modal_bottom_sheet_panel", id_source)))
+                    .order(Order::Foreground)
+                    .fixed_pos(origin)
+                    .anchor(egui::Align2::LEFT_BOTTOM, vec2(0.0, 0.0))
+                    .show(ui.ctx(), |ui| {
+                        let desired_height = self.size.y.max(metrics.sizes.size_200);
+                        let (rect, _) =
+                            ui.allocate_exact_size(vec2(width, desired_height), Sense::hover());
+                        paint_elevation(
+                            ui.painter(),
+                            rect,
+                            ElevationSpec {
+                                background: palette.surface_container_low,
+                                border_radius: metrics.corner_radii.border_radius_16,
+                                level: 3,
+                                dark_mode: ui.visuals().dark_mode,
+                            },
+                            palette,
+                        );
+                        ui.scope_builder(UiBuilder::new().max_rect(rect), |ui| {
+                            BottomSheet {
+                                size: vec2(width, desired_height),
+                                title: self.title,
+                            }
+                            .show(ui, add_contents)
                         })
                         .inner
-                })
+                    })
+                    .inner
             })
-            .inner;
+        })
+        .inner;
         let sheet = modal.inner;
         let close_requested =
             modal.response.clicked() || (sheet.drag_delta_y > self.drag_margin && sheet.released);
@@ -216,12 +219,13 @@ mod tests {
     fn bottom_sheet_renders_without_panicking() {
         let context = Context::default();
         let mut width = 0.0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let response = BottomSheet::new().show(ui, |ui| ui.label("Body"));
                 width = response.response.rect.width();
             });
         });
+        output.drop_without_applying_deltas();
         assert!(width > 0.0);
     }
 
@@ -229,12 +233,13 @@ mod tests {
     fn modal_bottom_sheet_renders_without_panicking() {
         let context = Context::default();
         let mut width = 0.0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
+        let output = context.run_pass(egui::RawInput::default(), |ctx| {
             let available = egui::Rect::from_min_size(pos2(0.0, 0.0), vec2(800.0, 600.0));
             let response =
                 ModalBottomSheet::new().show(ctx, "sheet", available, |ui| ui.label("Body"));
             width = response.backdrop_response.rect.width();
         });
+        output.drop_without_applying_deltas();
         assert!(width >= 800.0);
     }
 }

@@ -177,14 +177,15 @@ mod tests {
         let palette = MaterialPalette::light();
         let context = Context::default();
         let mut opacity = 0.0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let mut style = StateLayerStyle::for_ui(ui);
                 style.color = Color32::WHITE;
                 style.pressed = true;
                 opacity = state_layer_opacity(style, palette);
             });
         });
+        output.drop_without_applying_deltas();
         assert_eq!(opacity, palette.state_layer_opacities.press);
     }
 
@@ -193,8 +194,8 @@ mod tests {
         let palette = MaterialPalette::light();
         let context = Context::default();
         let mut opacity = 0.0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let mut style = StateLayerStyle::for_ui(ui);
                 style.disable_hover = true;
                 style.has_hover = true;
@@ -204,6 +205,7 @@ mod tests {
                 let _ = apply_tooltip(ui, response, style);
             });
         });
+        output.drop_without_applying_deltas();
         assert_eq!(opacity, 0.0);
     }
 
@@ -212,8 +214,8 @@ mod tests {
         let context = Context::default();
         let mut anchor = Pos2::ZERO;
         let mut bottom = 0.0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let response = ui.label("hover");
                 let mut style = StateLayerStyle::for_ui(ui);
                 style.tooltip_offset = 24.0;
@@ -221,6 +223,7 @@ mod tests {
                 anchor = tooltip_anchor_for_response(&response, style);
             });
         });
+        output.drop_without_applying_deltas();
         assert_eq!(anchor.y - bottom, 24.0);
     }
 }

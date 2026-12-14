@@ -93,14 +93,15 @@ mod tests {
     fn extended_touch_area_wraps_child_rect() {
         let context = Context::default();
         let mut width = 0.0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let outcome = ExtendedTouchArea::new().show(ui, |ui| {
                     ui.add_sized([96.0, 24.0], egui::Label::new("target"));
                 });
                 width = outcome.response.rect.width();
             });
         });
+        output.drop_without_applying_deltas();
         assert!(width >= 96.0);
     }
 }

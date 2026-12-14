@@ -19,17 +19,16 @@ debug-otel = [
 ]
 
 [dependencies]
-eframe = "0.33.3"
+eframe = { workspace = true, features = ["default"] }
 egui.workspace = true
-egui-material3.workspace = true
 choreo_components.workspace = true
 env_logger.workspace = true
 log.workspace = true
 opentelemetry = { workspace = true, optional = true }
-opentelemetry-otlp = { version = "0.32", optional = true, features = ["trace", "http-proto", "grpc-tonic", "reqwest-blocking-client"] }
-opentelemetry_sdk = { version = "0.32.1", optional = true, features = ["trace"] }
-rfd = "0.17.2"
-resvg = "0.47.0"
+opentelemetry-otlp = { version = "0.33.1", optional = true, features = ["trace", "http-proto", "grpc-tonic", "reqwest-blocking-client"] }
+opentelemetry_sdk = { version = "0.33.1", optional = true, features = ["trace"] }
+rfd = "0.18.0"
+resvg = "0.51.0"
 tiny-skia = "0.12.0"
 tokio = { workspace = true, optional = true, features = ["rt-multi-thread"] }
-usvg = "0.47.0"
+usvg = "0.51.0"

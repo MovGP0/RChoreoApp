@@ -113,13 +113,14 @@ mod tests {
     fn base_navigation_renders_without_panicking() {
         let context = Context::default();
         let mut changed_to = None;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let items = vec![NavigationItem::new("Home"), NavigationItem::new("Settings")];
                 let mut current_index = 0;
                 changed_to = base_navigation(ui, &items, &mut current_index).changed_to;
             });
         });
+        output.drop_without_applying_deltas();
         assert_eq!(changed_to, None);
     }
 }

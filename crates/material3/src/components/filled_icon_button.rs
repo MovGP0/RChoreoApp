@@ -118,8 +118,8 @@ mod tests {
     fn filled_icon_button_renders_without_panicking() {
         let context = Context::default();
         let mut min_height = 0.0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let response = FilledIconButton::new(Image::new(egui::include_image!(
                     "../../assets/icons/Home.svg"
                 )))
@@ -127,6 +127,7 @@ mod tests {
                 min_height = response.response.rect.height();
             });
         });
+        output.drop_without_applying_deltas();
         assert!(min_height >= 40.0);
     }
 }

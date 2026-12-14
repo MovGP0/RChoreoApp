@@ -219,7 +219,7 @@ impl Drop for RodioAudioPlayerActor {
 
 enum Engine {
     Rodio {
-        _device_sink: MixerDeviceSink,
+        _device_sink: Box<MixerDeviceSink>,
         player: Player,
     },
     Silent,
@@ -474,7 +474,7 @@ impl RodioRuntime {
         }
 
         self.engine = Engine::Rodio {
-            _device_sink: device_sink,
+            _device_sink: Box::new(device_sink),
             player,
         };
     }

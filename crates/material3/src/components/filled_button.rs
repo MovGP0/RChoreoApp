@@ -176,12 +176,13 @@ mod tests {
     fn filled_button_renders_without_panicking() {
         let context = Context::default();
         let mut min_height = 0.0;
-        let _ = context.run(egui::RawInput::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
+        let output = context.run_ui(egui::RawInput::default(), |root| {
+            egui::CentralPanel::default().show(root, |ui| {
                 let response = FilledButton::new("Filled").show(ui);
                 min_height = response.rect.height();
             });
         });
+        output.drop_without_applying_deltas();
         assert!(min_height >= 40.0);
     }
 
