@@ -203,12 +203,17 @@ fn draw_floor_host_content(ui: &mut Ui, state: &ChoreoMainState) -> Vec<ChoreoMa
     }
     let inner_rect = host_rect.shrink(PANEL_DEBUG_CONTENT_PADDING_PX);
     let _ = ui.scope_builder(UiBuilder::new().max_rect(inner_rect), |ui| {
-        let editing =
-            state.interaction_mode.edits_orientation() && !state.audio_player_state.is_playing;
-        let (floor_actions, response) = floor::ui::draw_canvas(ui, &state.floor_state, editing);
+        let tool_active =
+            state.interaction_mode != crate::choreo_main::state::InteractionMode::View;
+        let (floor_actions, response) = floor::ui::draw_canvas(ui, &state.floor_state, tool_active);
         actions.extend(floor_actions.into_iter().map(map_floor_host_action));
-        if editing && let Some(action) = super::orientation::gesture(ui, &response, state) {
-            actions.push(action);
+        if state.interaction_mode != crate::choreo_main::state::InteractionMode::MovementSpline
+            || state.audio_player_state.is_playing
+        {
+            super::spline::reset(ui, &response);
+        }
+        if tool_active && !state.audio_player_state.is_playing {
+            super::floor_tools::edit(ui, &response, state, &mut actions);
         }
     });
     actions

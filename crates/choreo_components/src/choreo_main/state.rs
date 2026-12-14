@@ -28,9 +28,15 @@ pub enum InteractionMode {
     LineOfSight,
     BodyOrientation,
     HeadPosition,
+    MovementSpline,
 }
 
 impl InteractionMode {
+    #[must_use]
+    pub const fn edits_keyframe(self) -> bool {
+        !matches!(self, Self::View | Self::LineOfSight)
+    }
+
     #[must_use]
     pub const fn edits_orientation(self) -> bool {
         matches!(self, Self::BodyOrientation | Self::HeadPosition)

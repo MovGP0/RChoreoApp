@@ -147,7 +147,7 @@ fn ui_parity_spec() {
         spec.it("exposes all mode labels", |_| {
             let mut errors = Vec::new();
 
-            check_eq!(errors, mode_count(), 8);
+            check_eq!(errors, mode_count(), 9);
             check_eq!(errors, mode_label(0), "View");
             check_eq!(errors, mode_label(1), "Move");
             check_eq!(errors, mode_label(2), "Rotate around center");
@@ -156,6 +156,7 @@ fn ui_parity_spec() {
             check_eq!(errors, mode_label(5), "Line of sight");
             check_eq!(errors, mode_label(6), "Body orientation");
             check_eq!(errors, mode_label(7), "Head position");
+            check_eq!(errors, mode_label(8), "Movement spline");
 
             assert_no_errors(errors);
         });
@@ -258,6 +259,7 @@ fn ui_parity_spec() {
                     "Line of sight",
                     "Body orientation",
                     "Head position",
+                    "Movement spline",
                 ]
             );
 

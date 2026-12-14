@@ -88,6 +88,16 @@ fn nav_bar_mode_translations_preserve_slint_mapping_intent() {
     );
     check_eq!(
         errors,
+        mode_text(&strings, InteractionMode::MovementSpline),
+        "Movement spline"
+    );
+    check_eq!(
+        errors,
+        strings.spline_gesture_hint,
+        "Tap a dancer · Drag a handle · Double-tap dancer to reset"
+    );
+    check_eq!(
+        errors,
         strings.orientation_gesture_hint,
         "Drag to aim · Double-tap to clear"
     );

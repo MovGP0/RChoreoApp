@@ -57,7 +57,7 @@ pub fn draw_canvas(
     let (rect, response) = ui.allocate_exact_size(available, sense);
     let painter = ui.painter_at(rect);
     if !editing {
-        collect_interactions(ui, rect, &mut actions);
+        collect_interactions(ui, rect, state, &mut actions);
     }
 
     let palette = material_palette_for_visuals(ui.visuals());
@@ -156,8 +156,9 @@ struct LayerDrawContext<'a> {
     color_roles: FloorCanvasColorRoles,
 }
 
-fn collect_interactions(ui: &Ui, rect: Rect, actions: &mut Vec<FloorAction>) {
-    let wheel_over_floor = ui.rect_contains_pointer(rect);
+// Do not consume a dropdown or drawer gesture just because it overlaps the canvas.
+fn collect_interactions(ui: &Ui, rect: Rect, state: &FloorState, actions: &mut Vec<FloorAction>) {
+    let over_floor = ui.rect_contains_pointer(rect) && !egui::Popup::is_any_open(ui.ctx());
     let canvas_view = CanvasViewHandle::default();
     ui.input(|input| {
         let mut last_canvas_point: Option<Point> = None;
@@ -168,7 +169,9 @@ fn collect_interactions(ui: &Ui, rect: Rect, actions: &mut Vec<FloorAction>) {
                     button,
                     pressed,
                     ..
-                } if rect.contains(*pos) => {
+                } if (over_floor && rect.contains(*pos))
+                    || (!*pressed && state.pointer_anchor.is_some()) =>
+                {
                     let point = to_canvas_point(rect, *pos);
                     last_canvas_point = Some(point);
                     let event_args = PointerEventArgs {
@@ -188,7 +191,7 @@ fn collect_interactions(ui: &Ui, rect: Rect, actions: &mut Vec<FloorAction>) {
                         });
                     }
                 }
-                Event::PointerMoved(pos) if rect.contains(*pos) => {
+                Event::PointerMoved(pos) if over_floor && rect.contains(*pos) => {
                     let point = to_canvas_point(rect, *pos);
                     last_canvas_point = Some(point);
                     actions.push(FloorAction::PointerMovedWithContext {
@@ -201,8 +204,12 @@ fn collect_interactions(ui: &Ui, rect: Rect, actions: &mut Vec<FloorAction>) {
                     });
                 }
                 Event::MouseWheel {
-                    delta, modifiers, ..
-                } if wheel_over_floor => {
+                    delta,
+                    modifiers,
+                    source,
+                    unit,
+                    ..
+                } if over_floor => {
                     let cursor = input
                         .pointer
                         .hover_pos()
@@ -212,12 +219,15 @@ fn collect_interactions(ui: &Ui, rect: Rect, actions: &mut Vec<FloorAction>) {
                     actions.push(FloorAction::PointerWheelChangedWithContext {
                         canvas_view,
                         delta_x: f64::from(delta.x),
-                        delta_y: f64::from(delta.y),
+                        delta_y: wheel_delta_y(*unit, *source, *delta),
                         control_modifier: modifiers.ctrl,
                         position: cursor,
                     });
                 }
-                Event::Touch { id, phase, pos, .. } if rect.contains(*pos) => {
+                Event::Touch { id, phase, pos, .. }
+                    if (over_floor && rect.contains(*pos))
+                        || state.active_touches.contains_key(&(id.0 as i64)) =>
+                {
                     let point = to_canvas_point(rect, *pos);
                     last_canvas_point = Some(point);
                     actions.push(FloorAction::TouchWithContext {
@@ -235,6 +245,23 @@ fn collect_interactions(ui: &Ui, rect: Rect, actions: &mut Vec<FloorAction>) {
             }
         }
     });
+}
+
+// Winit reports physical mouse wheels in lines on Windows. The floor reducer
+// expects 120 units per wheel detent and pixel deltas for trackpad panning.
+pub(crate) fn wheel_delta_y(
+    unit: egui::MouseWheelUnit,
+    source: egui::MouseWheelSource,
+    delta: egui::Vec2,
+) -> f64 {
+    if delta.x == 0.0
+        && delta.y != 0.0
+        && (source == egui::MouseWheelSource::Wheel || unit == egui::MouseWheelUnit::Line)
+    {
+        f64::from(delta.y.signum()) * 120.0
+    } else {
+        f64::from(delta.y)
+    }
 }
 
 fn to_canvas_point(rect: Rect, position: egui::Pos2) -> Point {

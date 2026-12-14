@@ -18,7 +18,9 @@ pub struct NavBarTranslations {
     pub mode_line_of_sight: String,
     pub mode_body_orientation: String,
     pub mode_head_position: String,
+    pub mode_movement_spline: String,
     pub orientation_gesture_hint: String,
+    pub spline_gesture_hint: String,
 }
 
 #[must_use]
@@ -38,7 +40,9 @@ pub fn nav_bar_translations(locale: &str) -> NavBarTranslations {
         mode_line_of_sight: t(locale, "ModeLineOfSight"),
         mode_body_orientation: t(locale, "ModeBodyOrientation"),
         mode_head_position: t(locale, "ModeHeadPosition"),
+        mode_movement_spline: t(locale, "ModeMovementSpline"),
         orientation_gesture_hint: t(locale, "OrientationGestureHint"),
+        spline_gesture_hint: t(locale, "SplineGestureHint"),
     }
 }
 
@@ -53,5 +57,6 @@ pub fn mode_text(strings: &NavBarTranslations, mode: InteractionMode) -> &str {
         InteractionMode::LineOfSight => strings.mode_line_of_sight.as_str(),
         InteractionMode::BodyOrientation => strings.mode_body_orientation.as_str(),
         InteractionMode::HeadPosition => strings.mode_head_position.as_str(),
+        InteractionMode::MovementSpline => strings.mode_movement_spline.as_str(),
     }
 }

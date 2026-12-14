@@ -2,28 +2,12 @@ use egui::Pos2;
 use egui::Response;
 use egui::Ui;
 
+use super::floor_tools::hit_test;
 use crate::choreo_main::actions::ChoreoMainAction;
 use crate::choreo_main::reducer::limit_head_turn;
 use crate::choreo_main::state::ChoreoMainState;
 use crate::choreo_main::state::InteractionMode;
-use crate::floor::state::FloorState;
 use crate::material::styling::material_palette::material_palette_for_visuals;
-
-fn hit_test(state: &FloorState, point: Pos2) -> Option<usize> {
-    let radius = (crate::floor::ui::dancer_radius(state) * 1.15).max(22.0);
-    state
-        .rendered_positions
-        .iter()
-        .enumerate()
-        .filter(|(_, position)| position.has_dancer)
-        .map(|(index, position)| {
-            let center = egui::pos2(position.point.x as f32, position.point.y as f32);
-            (index, center.distance_sq(point))
-        })
-        .filter(|(_, distance)| *distance <= radius * radius)
-        .min_by(|(_, a), (_, b)| a.total_cmp(b))
-        .map(|(index, _)| index)
-}
 
 pub(super) fn gesture(
     ui: &Ui,

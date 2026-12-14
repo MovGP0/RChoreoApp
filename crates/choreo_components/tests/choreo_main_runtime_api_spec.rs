@@ -234,9 +234,641 @@ fn startup_keeps_the_audio_panel_and_timestamps_for_an_external_file() {
     assert_no_errors(errors);
 }
 
+fn floor_frame(
+    context: &egui::Context,
+    runtime: &ChoreoMainRuntime,
+    events: Vec<egui::Event>,
+) -> Vec<egui::Pos2> {
+    floor_overlay(context, runtime, events)
+        .handles
+        .into_iter()
+        .map(|(pos, _)| pos)
+        .collect()
+}
+
+#[derive(Default)]
+struct SplineOverlay {
+    handles: Vec<(egui::Pos2, egui::Color32)>,
+    path_starts: Vec<egui::Pos2>,
+}
+
+fn floor_overlay(
+    context: &egui::Context,
+    runtime: &ChoreoMainRuntime,
+    events: Vec<egui::Event>,
+) -> SplineOverlay {
+    let input = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            egui::vec2(800.0, 600.0),
+        )),
+        events,
+        ..egui::RawInput::default()
+    };
+    let mut actions = Vec::new();
+    let output = context.run_ui(input, |ui| {
+        actions = choreo_components::app_shell::ui::draw_main_page(ui, &runtime.state().borrow());
+    });
+    let mut overlay = SplineOverlay::default();
+    for shape in &output.shapes {
+        match &shape.shape {
+            egui::Shape::Circle(c) if c.radius == 12.0 && c.fill == egui::Color32::TRANSPARENT => {
+                overlay.handles.push((c.center, c.stroke.color));
+            }
+            egui::Shape::CubicBezier(curve) if !overlay.path_starts.contains(&curve.points[0]) => {
+                overlay.path_starts.push(curve.points[0]);
+            }
+            egui::Shape::Text(t) => assert!(
+                !matches!(t.galley.text(), "B" | "C"),
+                "unexpected handle label"
+            ),
+            _ => {}
+        }
+    }
+    output.drop_without_applying_deltas();
+    for action in actions {
+        runtime.dispatch(action);
+    }
+
+    overlay
+}
+
+fn mouse_fixture() -> (egui::Context, ChoreoMainRuntime) {
+    let file = create_temp_file("choreo");
+    fs::write(file.path(),r##"{
+        "Settings": {}, "Floor": {"SizeFront":4,"SizeBack":4,"SizeLeft":4,"SizeRight":4},
+        "Roles":[{"$id":"1"}],
+        "Dancers":[{"$id":"2","Role":{"$ref":"1"},"Shortcut":"1","Color":"#FFFF1100"},{"$id":"3","Role":{"$ref":"1"},"Shortcut":"2","Color":"#FF00AAFF"}],
+        "Scenes":[
+            {"Name":"A","Timestamp":"0","Positions":[
+                {"Dancer":{"$ref":"2"},"X":-2,"Y":0,"O":90,"HeadAngle":0,"BX":-1,"BY":1.5,"CX":1,"CY":1.5},
+                {"Dancer":{"$ref":"3"},"X":2,"Y":0}]},
+            {"Name":"D","Timestamp":"2","Positions":[
+                {"Dancer":{"$ref":"3"},"X":2,"Y":0},
+                {"Dancer":{"$ref":"2"},"X":2,"Y":2}]}]
+    }"##).unwrap();
+    let runtime = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies::default());
+    runtime.route_external_file_path(&file.path().to_string_lossy());
+    let ctx = egui::Context::default();
+    for _ in 0..4 {
+        floor_frame(&ctx, &runtime, vec![]);
+    }
+    (ctx, runtime)
+}
+
+fn mouse_drag(
+    ctx: &egui::Context,
+    runtime: &ChoreoMainRuntime,
+    start: egui::Pos2,
+    delta: egui::Vec2,
+) {
+    let button = |pos, pressed| egui::Event::PointerButton {
+        pos,
+        pressed,
+        button: egui::PointerButton::Primary,
+        modifiers: egui::Modifiers::NONE,
+    };
+    floor_frame(ctx, runtime, vec![egui::Event::PointerMoved(start)]);
+    floor_frame(ctx, runtime, vec![button(start, true)]);
+    if delta != egui::Vec2::ZERO {
+        for step in 1..=4 {
+            floor_frame(
+                ctx,
+                runtime,
+                vec![egui::Event::PointerMoved(
+                    start + delta * (step as f32 / 4.),
+                )],
+            );
+        }
+    }
+    floor_frame(ctx, runtime, vec![button(start + delta, false)]);
+}
+
+#[test]
+fn mouse_tools_rotate_scale_and_aim_without_panning() {
+    for index in 2..=8 {
+        let (ctx, runtime) = mouse_fixture();
+        runtime.dispatch(ChoreoMainAction::SelectMode { index });
+        let floor = runtime.state().borrow().floor_state.clone();
+        let screen = |i: usize| {
+            let p = floor.rendered_positions[i].point;
+            egui::pos2(p.x as f32 + 4., p.y as f32 + 88.)
+        };
+        let meter = floor.floor_width as f32 / 8.;
+        if index == 3 {
+            mouse_drag(&ctx, &runtime, screen(1), egui::Vec2::ZERO);
+        }
+        let delta = if index == 4 {
+            egui::vec2(-meter, 0.)
+        } else {
+            egui::vec2(0., 2. * meter)
+        };
+        mouse_drag(&ctx, &runtime, screen(0), delta);
+        let state = runtime.state();
+        let s = state.borrow();
+        assert_eq!(
+            s.floor_state.transformation_matrix, floor.transformation_matrix,
+            "mode {index}"
+        );
+        let points = &s.scene_models[0].positions;
+        match index {
+            2 => assert!(points[0].y < -1. && points[1].y > 1.),
+            3 => assert!(points[0].y < -1. && points[1].x == 2. && points[1].y == 0.),
+            4 => assert!((points[0].x + 3.).abs() < 0.001 && (points[1].x - 3.).abs() < 0.001),
+            6 => assert_eq!(points[0].orientation, Some(0.)),
+            7 => assert_eq!(points[0].head_angle, Some(-90.)),
+            _ => assert_eq!(points[0].x, -2.),
+        }
+    }
+}
+
+#[test]
+fn mouse_spline_handles_follow_selection_and_cannot_be_dragged_while_hidden() {
+    let (ctx, runtime) = mouse_fixture();
+    runtime.dispatch(ChoreoMainAction::SelectMode { index: 8 });
+    let overlay = || floor_overlay(&ctx, &runtime, vec![]);
+    let click = |pos| mouse_drag(&ctx, &runtime, pos, egui::Vec2::ZERO);
+    let floor = runtime.state().borrow().floor_state.clone();
+    // Let egui finish fading in the floor before comparing its exact colors.
+    for _ in 0..16 {
+        overlay();
+    }
+    let overview = overlay();
+    assert!(overview.handles.is_empty());
+    assert_eq!(overview.path_starts.len(), 2);
+    let mut previous = None;
+    for dancer in &floor.rendered_positions {
+        click(egui::pos2(
+            dancer.point.x as f32 + 4.,
+            dancer.point.y as f32 + 88.,
+        ));
+        let focus = overlay();
+        assert_eq!(focus.path_starts.len(), 2);
+        assert_eq!(focus.handles.len(), 2);
+        let [r, g, b, a] = dancer.fill_color;
+        let color = egui::Color32::from_rgba_unmultiplied(r, g, b, a);
+        assert!(
+            focus.handles.iter().all(|(_, ink)| *ink == color),
+            "got {:?}, expected {color:?}",
+            focus.handles
+        );
+        if let Some((old_handle, old_color)) = previous {
+            assert_ne!(old_color, color);
+            let original = runtime.state().borrow().scene_models.clone();
+            mouse_drag(&ctx, &runtime, old_handle, egui::vec2(0., -24.));
+            assert_eq!(runtime.state().borrow().scene_models, original);
+        }
+        previous = Some(focus.handles[0]);
+    }
+    let control = overlay().handles[1].0;
+    mouse_drag(&ctx, &runtime, control, egui::vec2(0., -24.));
+    assert!(
+        runtime.state().borrow().scene_models[0].positions[1]
+            .curve2_y
+            .unwrap()
+            > 0.
+    );
+    let hidden = overlay().handles[1].0;
+    click(egui::pos2(150., 180.));
+    assert!(overlay().handles.is_empty());
+    let original = runtime.state().borrow().scene_models.clone();
+    mouse_drag(&ctx, &runtime, hidden, egui::vec2(0., 36.));
+    assert_eq!(runtime.state().borrow().scene_models, original);
+}
+
+fn desktop_wheel(delta: f32) -> egui::Event {
+    egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Line,
+        phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Wheel,
+        delta: egui::vec2(0., delta),
+        modifiers: egui::Modifiers::NONE,
+    }
+}
+
+#[test]
+fn mouse_dropdown_selects_spline_without_sending_input_to_the_floor() {
+    use egui::{pos2, vec2};
+    let (ctx, runtime) = mouse_fixture();
+    let click = |p| mouse_drag(&ctx, &runtime, p, egui::Vec2::ZERO);
+    let frame = || floor_frame(&ctx, &runtime, vec![]);
+    let matrix = || runtime.state().borrow().floor_state.transformation_matrix;
+    let original = matrix();
+    click(pos2(460., 42.));
+    for _ in 0..5 {
+        frame();
+    }
+    assert!(egui::Popup::is_id_open(
+        &ctx,
+        egui::Id::unique("main_page_mode_dropdown").with("popup")
+    ));
+    floor_frame(
+        &ctx,
+        &runtime,
+        vec![
+            egui::Event::PointerMoved(pos2(460., 300.)),
+            desktop_wheel(-8.),
+        ],
+    );
+    for _ in 0..42 {
+        frame();
+    }
+    click(pos2(460., 378.));
+    let handles = frame();
+    assert_eq!(
+        runtime.state().borrow().interaction_mode,
+        InteractionMode::MovementSpline
+    );
+    assert_eq!(matrix(), original, "menu scroll leaked to floor");
+    assert!(
+        runtime
+            .state()
+            .borrow()
+            .floor_state
+            .last_pointer_pressed
+            .is_none(),
+        "menu click leaked to floor"
+    );
+    assert!(handles.is_empty());
+    let p = runtime.state().borrow().floor_state.rendered_positions[0].point;
+    click(pos2(p.x as f32 + 4., p.y as f32 + 88.));
+    let handles = frame();
+    assert_eq!(handles.len(), 2);
+    mouse_drag(&ctx, &runtime, handles[0], vec2(-24., 0.));
+    assert!(
+        runtime.state().borrow().scene_models[0].positions[0]
+            .curve1_x
+            .unwrap()
+            < -1.1
+    );
+    assert_eq!(matrix(), original);
+}
+
+#[test]
+fn mouse_drag_in_move_mode_edits_the_dancer_instead_of_the_viewport() {
+    let (ctx, runtime) = mouse_fixture();
+    let original = runtime.state().borrow().floor_state.transformation_matrix;
+    let center = runtime.state().borrow().floor_state.rendered_positions[0].point;
+    let dancer = egui::pos2(center.x as f32 + 4., center.y as f32 + 88.);
+    runtime.dispatch(ChoreoMainAction::SelectMode { index: 1 });
+    let scale = runtime.state().borrow().floor_state.floor_width as f32 / 8.;
+    mouse_drag(&ctx, &runtime, dancer, egui::vec2(scale, -scale));
+    let state = runtime.state();
+    let s = state.borrow();
+    assert_eq!(s.floor_state.transformation_matrix, original);
+    let p = &s.scene_models[0].positions[0];
+    assert!((p.x + 1.).abs() < 0.001 && (p.y - 1.).abs() < 0.001);
+    assert_eq!(
+        s.scene_models[0],
+        s.choreography_settings_state.choreography.scenes[0]
+    );
+    assert_eq!(s.scene_models[0].positions[1].x, 2.);
+}
+
+#[test]
+fn mouse_background_pan_belongs_to_view_and_middle_button() {
+    let (ctx, runtime) = mouse_fixture();
+    let matrix = || runtime.state().borrow().floor_state.transformation_matrix;
+    let before = matrix();
+    let start = egui::pos2(150., 180.);
+    let delta = egui::vec2(36., 24.);
+    runtime.dispatch(ChoreoMainAction::SelectMode { index: 8 });
+    mouse_drag(&ctx, &runtime, start, delta);
+    assert_eq!(matrix(), before);
+    let button = |pos, pressed| egui::Event::PointerButton {
+        pos,
+        pressed,
+        button: egui::PointerButton::Middle,
+        modifiers: egui::Modifiers::NONE,
+    };
+    floor_frame(
+        &ctx,
+        &runtime,
+        vec![egui::Event::PointerMoved(start), button(start, true)],
+    );
+    floor_frame(
+        &ctx,
+        &runtime,
+        vec![egui::Event::PointerMoved(start + delta)],
+    );
+    floor_frame(&ctx, &runtime, vec![button(start + delta, false)]);
+    assert_ne!(matrix(), before);
+}
+
+#[test]
+fn mouse_mode_switch_after_panning_keeps_the_same_view_and_releases_the_old_tool() {
+    let (ctx, runtime) = mouse_fixture();
+    let matrix = || runtime.state().borrow().floor_state.transformation_matrix;
+    let before = matrix();
+    mouse_drag(&ctx, &runtime, egui::pos2(190., 200.), egui::vec2(36., 24.));
+    let after = matrix();
+    assert_ne!(before, after);
+    for mode in [8, 6, 8, 1, 0] {
+        runtime.dispatch(ChoreoMainAction::SelectMode { index: mode });
+        assert!(floor_frame(&ctx, &runtime, vec![]).is_empty());
+        assert_eq!(matrix(), after);
+        if mode == 8 {
+            let p = runtime.state().borrow().floor_state.rendered_positions[0].point;
+            mouse_drag(
+                &ctx,
+                &runtime,
+                egui::pos2(p.x as f32 + 4., p.y as f32 + 88.),
+                egui::Vec2::ZERO,
+            );
+            assert_eq!(floor_frame(&ctx, &runtime, vec![]).len(), 2);
+        }
+    }
+}
+
+#[test]
+fn mouse_wheel_zooms_and_mouse_release_outside_floor_stops_pan() {
+    let (ctx, runtime) = mouse_fixture();
+    let cursor = egui::pos2(350., 300.);
+    let matrix = || runtime.state().borrow().floor_state.transformation_matrix;
+    mouse_drag(&ctx, &runtime, cursor, egui::vec2(0., -278.));
+    let after = matrix();
+    floor_frame(&ctx, &runtime, vec![egui::Event::PointerMoved(cursor)]);
+    assert_eq!(matrix(), after, "hover after release must not pan");
+    floor_frame(&ctx, &runtime, vec![desktop_wheel(3.)]);
+    assert!(matrix().scale_x > after.scale_x);
+}
+
+fn floor_swipe(
+    context: &egui::Context,
+    runtime: &ChoreoMainRuntime,
+    start: egui::Pos2,
+    delta: egui::Vec2,
+) {
+    use egui::Event;
+    let frame = |events| {
+        floor_frame(context, runtime, events);
+    };
+    let button = |pos, pressed| Event::PointerButton {
+        pos,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    let touch = |pos, phase| Event::Touch {
+        device_id: egui::TouchDeviceId(1),
+        id: egui::TouchId(1),
+        phase,
+        pos,
+        force: None,
+    };
+    frame(vec![
+        touch(start, egui::TouchPhase::Start),
+        Event::PointerMoved(start),
+        button(start, true),
+    ]);
+    let end = start + delta;
+    if delta != egui::Vec2::ZERO {
+        for step in 1..=8 {
+            let pos = start + delta * (step as f32 / 8.0);
+            frame(vec![
+                touch(pos, egui::TouchPhase::Move),
+                Event::PointerMoved(pos),
+            ]);
+        }
+    }
+    frame(vec![
+        touch(end, egui::TouchPhase::End),
+        button(end, false),
+        Event::PointerGone,
+    ]);
+}
+
+#[test]
+fn movement_spline_pinch_cancels_drag_and_preserves_quadratic() {
+    use egui::{Event, TouchPhase, vec2};
+    let file = create_temp_file("choreo");
+    fs::write(
+        file.path(),
+        r#"{
+        "Settings": {}, "Floor": {"SizeFront":4,"SizeBack":4,"SizeLeft":4,"SizeRight":4},
+        "Roles":[{"$id":"1"}], "Dancers":[{"$id":"2","Role":{"$ref":"1"},"Shortcut":"1"}],
+        "Scenes":[
+            {"Name":"A","Timestamp":"0","Positions":[
+                {"Dancer":{"$ref":"2"},"X":-3,"Y":0,"BX":0,"BY":3}]},
+            {"Name":"D","Timestamp":"2","Positions":[{"Dancer":{"$ref":"2"},"X":3,"Y":0}]}]
+    }"#,
+    )
+    .unwrap();
+    let runtime = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies::default());
+    runtime.route_external_file_path(&file.path().to_string_lossy());
+    runtime.dispatch(ChoreoMainAction::SelectMode { index: 8 });
+    let ctx = egui::Context::default();
+    let frame = |events| floor_frame(&ctx, &runtime, events);
+    for _ in 0..4 {
+        frame(vec![]);
+    }
+    let screen = |x: f32, y: f32| {
+        let state = runtime.state();
+        let s = state.borrow();
+        let f = &s.floor_state;
+        let scale = f.floor_width as f32 / 8.;
+        egui::pos2(
+            4. + f.center_x as f32 + x * scale,
+            88. + f.center_y as f32 - y * scale,
+        )
+    };
+    let original = runtime.state().borrow().scene_models.clone();
+    floor_swipe(&ctx, &runtime, screen(-3., 0.), egui::Vec2::ZERO);
+    let b = frame(vec![])[0];
+    assert!(b.distance(screen(-1., 2.)) < 2.);
+    let touch = |id, pos, phase| Event::Touch {
+        device_id: egui::TouchDeviceId(1),
+        id: egui::TouchId(id),
+        pos,
+        phase,
+        force: None,
+    };
+    let button = |pos, pressed| Event::PointerButton {
+        pos,
+        pressed,
+        button: egui::PointerButton::Primary,
+        modifiers: egui::Modifiers::NONE,
+    };
+    frame(vec![
+        touch(1, b, TouchPhase::Start),
+        Event::PointerMoved(b),
+        button(b, true),
+    ]);
+    let moved = b + vec2(0., 18.);
+    let preview = frame(vec![
+        touch(1, moved, TouchPhase::Move),
+        Event::PointerMoved(moved),
+    ]);
+    assert!(preview[0].distance(moved) < 2.);
+    let c = moved + vec2(100., 0.);
+    let before = screen(1., 0.).distance(screen(0., 0.));
+    frame(vec![touch(2, c, TouchPhase::Start)]);
+    let spread = c + vec2(25., 0.);
+    frame(vec![touch(2, spread, TouchPhase::Move)]);
+    frame(vec![touch(2, spread, TouchPhase::End)]);
+    frame(vec![
+        touch(1, moved, TouchPhase::End),
+        button(moved, false),
+        Event::PointerGone,
+    ]);
+    let scale = screen(1., 0.).distance(screen(0., 0.));
+    assert!(scale > before);
+    assert_eq!(runtime.state().borrow().scene_models, original);
+    let grips = frame(vec![]);
+    assert!(grips[0].distance(screen(-1., 2.)) < 2.);
+    assert!(grips[1].distance(screen(1., 2.)) < 2.);
+    floor_swipe(&ctx, &runtime, grips[0], vec2(scale * 0.5, 0.));
+    let p = runtime.state().borrow().scene_models[0].positions[0].clone();
+    assert!((p.curve1_x.unwrap() + 0.5).abs() < 0.001);
+    assert_eq!(
+        (p.curve1_y, p.curve2_x, p.curve2_y),
+        (Some(2.), Some(1.), Some(2.))
+    );
+}
+
+#[test]
+fn movement_spline_touch_edits_survive_pan_zoom_and_save() {
+    use egui::{pos2, vec2};
+    let file = create_temp_file("choreo");
+    fs::write(file.path(), r#"{
+        "Settings": {}, "Floor": {"SizeFront":4,"SizeBack":4,"SizeLeft":4,"SizeRight":4},
+        "Roles":[{"$id":"1"}],
+        "Dancers":[{"$id":"2","Role":{"$ref":"1"},"Shortcut":"1"},{"$id":"3","Role":{"$ref":"1"},"Shortcut":"1"}],
+        "Scenes":[
+            {"Name":"A","Timestamp":"0","Positions":[
+                {"Dancer":{"$ref":"2"},"X":-2,"Y":0,"O":90,"HeadAngle":-45,"BX":-1,"BY":1.5,"CX":1,"CY":1.5},
+                {"Dancer":{"$ref":"3"},"X":0,"Y":-2}]},
+            {"Name":"D","Timestamp":"2","Positions":[
+                {"Dancer":{"$ref":"3"},"X":0,"Y":-2},
+                {"Dancer":{"$ref":"2"},"X":2,"Y":0}]}]
+    }"#).unwrap();
+    let runtime = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies::default());
+    runtime.route_external_file_path(&file.path().to_string_lossy());
+    let ctx = egui::Context::default();
+    let frame = || floor_frame(&ctx, &runtime, Vec::new());
+    let swipe = |p, d| floor_swipe(&ctx, &runtime, p, d);
+    let tap = |p| swipe(p, egui::Vec2::ZERO);
+    let settle = || {
+        for _ in 0..4 {
+            frame();
+        }
+    };
+    settle();
+    tap(pos2(460., 42.));
+    settle();
+    swipe(pos2(460., 350.), vec2(0., -220.));
+    for _ in 0..60 {
+        frame();
+    }
+    tap(pos2(460., 378.));
+    settle();
+    assert_eq!(
+        runtime.state().borrow().selected_mode_index,
+        8,
+        "select Movement spline by touch"
+    );
+    assert!(frame().is_empty());
+    let screen = |x: f32, y: f32| {
+        let state = runtime.state();
+        let s = state.borrow();
+        let f = &s.floor_state;
+        let scale = f.floor_width as f32 / 8.;
+        pos2(
+            4. + f.center_x as f32 + x * scale,
+            88. + f.center_y as f32 - y * scale,
+        )
+    };
+    let source = || runtime.state().borrow().scene_models[0].positions[0].clone();
+    let original = runtime.state().borrow().scene_models.clone();
+    tap(screen(-2., 0.));
+    let handles = frame();
+    assert!(handles[0].distance(screen(-1., 1.5)) < 2.);
+    assert!(handles[1].distance(screen(1., 1.5)) < 2.);
+    let origin = screen(0., 0.);
+    swipe(pos2(140., 155.), vec2(40., 24.));
+    assert!(screen(0., 0.).distance(origin) > 30.);
+    let before = screen(1., 0.).distance(screen(0., 0.));
+    let wheel = egui::Event::MouseWheel {
+        phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Wheel,
+        unit: egui::MouseWheelUnit::Point,
+        delta: vec2(0., 120.),
+        modifiers: egui::Modifiers::CTRL,
+    };
+    floor_frame(
+        &ctx,
+        &runtime,
+        vec![egui::Event::PointerMoved(screen(0., 0.)), wheel],
+    );
+    settle();
+    let scale = screen(1., 0.).distance(screen(0., 0.));
+    assert!(scale > before);
+    assert_eq!(runtime.state().borrow().scene_models, original);
+    let handles = frame();
+    assert!(handles[0].distance(screen(-1., 1.5)) < 2.);
+    assert!(handles[1].distance(screen(1., 1.5)) < 2.);
+    swipe(handles[0], vec2(-scale * 0.5, -scale * 0.5));
+    assert_eq!(source().curve2_x, Some(1.));
+    swipe(frame()[1], vec2(scale * 0.5, scale * 0.5));
+    let p = source();
+    assert!((p.curve1_x.unwrap() + 1.5).abs() < 0.001 && (p.curve1_y.unwrap() - 2.).abs() < 0.001);
+    assert!((p.curve2_x.unwrap() - 1.5).abs() < 0.001 && (p.curve2_y.unwrap() - 1.).abs() < 0.001);
+    assert_eq!(
+        (p.x, p.y, p.orientation, p.head_angle),
+        (-2., 0., Some(90.), Some(-45.))
+    );
+    assert_eq!(
+        runtime.state().borrow().scene_models[0].positions[1],
+        original[0].positions[1]
+    );
+    assert_eq!(runtime.state().borrow().scene_models[1], original[1]);
+    runtime.dispatch(ChoreoMainAction::ResetFloorViewport);
+    settle();
+    assert!(frame()[0].distance(screen(-1.5, 2.)) < 2.);
+    runtime.dispatch(ChoreoMainAction::RequestSaveChoreo);
+    let reopened = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies::default());
+    reopened.route_external_file_path(&file.path().to_string_lossy());
+    reopened.dispatch(ChoreoMainAction::UpdateAudioPosition { seconds: 1. });
+    let mid = reopened.state().borrow().floor_state.interpolated_positions[0];
+    assert!(mid.x.abs() < 0.001 && (mid.y - 1.125).abs() < 0.001);
+    tap(screen(-2., 0.));
+    tap(screen(-2., 0.));
+    let p = source();
+    assert_eq!(
+        (p.curve1_x, p.curve1_y, p.curve2_x, p.curve2_y),
+        (None, None, None, None)
+    );
+    // A control on the dancer must not displace a distant control.
+    let key = runtime.state().borrow().floor_state.source_positions[0]
+        .dancer_key
+        .clone()
+        .unwrap();
+    use choreo_components::floor::state::FloorPosition;
+    runtime.dispatch(ChoreoMainAction::SetMovementSpline {
+        scene_index: 0,
+        dancer_key: key,
+        controls: Some([FloorPosition::new(-2., 0.), FloorPosition::new(2., 2.)]),
+    });
+    assert!(frame()[1].distance(screen(2., 2.)) < 2.);
+    // Even a stationary dancer must have two distinct, usable handles.
+    tap(screen(0., -2.));
+    let handles = frame();
+    assert!(handles[0].distance(handles[1]) >= 48.);
+    swipe(handles[1], vec2(scale, 0.));
+    assert!(
+        runtime.state().borrow().scene_models[0].positions[1]
+            .curve2_x
+            .unwrap()
+            > 0.9
+    );
+    runtime.dispatch(ChoreoMainAction::SelectScene { index: 1 });
+    settle();
+    tap(screen(2., 0.));
+    assert!(frame().is_empty());
+}
+
 #[test]
 fn touch_drag_and_double_tap_edit_only_the_active_dancer_angle() {
-    use egui::Event;
     use egui::pos2;
 
     let file = create_temp_file("choreo");
@@ -261,68 +893,15 @@ fn touch_drag_and_double_tap_edit_only_the_active_dancer_angle() {
     let runtime = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies::default());
     runtime.route_external_file_path(&file.path().to_string_lossy());
     let context = egui::Context::default();
-    let palette = material3::styling::material_palette::material_palette(false);
     let frame = |events| {
-        let input = egui::RawInput {
-            screen_rect: Some(egui::Rect::from_min_size(
-                egui::Pos2::ZERO,
-                egui::vec2(800.0, 600.0),
-            )),
-            events,
-            ..egui::RawInput::default()
-        };
-        let mut actions = Vec::new();
-        let output = context.run_ui(input, |ui| {
-            actions = material3::styling::material_palette::with_current_material_palette(
-                palette,
-                || choreo_components::main_page::ui::draw(ui, &runtime.state().borrow()),
-            );
-        });
-        output.drop_without_applying_deltas();
-        for action in actions {
-            runtime.dispatch(action);
-        }
+        floor_frame(&context, &runtime, events);
     };
     let settle = || {
         for _ in 0..4 {
             frame(Vec::new());
         }
     };
-    let swipe = |start: egui::Pos2, delta: egui::Vec2| {
-        let button = |pos, pressed| Event::PointerButton {
-            pos,
-            button: egui::PointerButton::Primary,
-            pressed,
-            modifiers: egui::Modifiers::NONE,
-        };
-        let touch = |pos, phase| Event::Touch {
-            device_id: egui::TouchDeviceId(1),
-            id: egui::TouchId(1),
-            phase,
-            pos,
-            force: None,
-        };
-        frame(vec![
-            touch(start, egui::TouchPhase::Start),
-            Event::PointerMoved(start),
-            button(start, true),
-        ]);
-        let end = start + delta;
-        if delta != egui::Vec2::ZERO {
-            for step in 1..=8 {
-                let pos = start + delta * (step as f32 / 8.0);
-                frame(vec![
-                    touch(pos, egui::TouchPhase::Move),
-                    Event::PointerMoved(pos),
-                ]);
-            }
-        }
-        frame(vec![
-            touch(end, egui::TouchPhase::End),
-            button(end, false),
-            Event::PointerGone,
-        ]);
-    };
+    let swipe = |start, delta| floor_swipe(&context, &runtime, start, delta);
     settle();
     let open_modes = || {
         swipe(pos2(460.0, 42.0), egui::Vec2::ZERO);
@@ -340,7 +919,7 @@ fn touch_drag_and_double_tap_edit_only_the_active_dancer_angle() {
     for _ in 0..60 {
         frame(Vec::new());
     }
-    swipe(pos2(460.0, 324.0), egui::Vec2::ZERO);
+    swipe(pos2(460.0, 268.0), egui::Vec2::ZERO);
     settle();
     assert_eq!(
         runtime.state().borrow().selected_mode_index,
@@ -360,7 +939,7 @@ fn touch_drag_and_double_tap_edit_only_the_active_dancer_angle() {
     gesture(egui::vec2(-80.0, 0.0));
     check_eq!(errors, angles(), (Some(90.0), None::<f64>));
     open_modes();
-    swipe(pos2(460.0, 378.0), egui::Vec2::ZERO);
+    swipe(pos2(460.0, 322.0), egui::Vec2::ZERO);
     settle();
     assert_eq!(
         runtime.state().borrow().selected_mode_index,
@@ -394,7 +973,7 @@ fn touch_drag_and_double_tap_edit_only_the_active_dancer_angle() {
     gesture(egui::vec2(-80.0, 0.0));
     check_eq!(errors, angles(), (Some(90.0), Some(0.0)));
     open_modes();
-    swipe(pos2(460.0, 324.0), egui::Vec2::ZERO);
+    swipe(pos2(460.0, 268.0), egui::Vec2::ZERO);
     settle();
     tap();
     tap();

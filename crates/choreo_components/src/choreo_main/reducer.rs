@@ -10,8 +10,9 @@ use crate::choreography_settings::actions::UpdateSelectedSceneAction;
 use crate::choreography_settings::state::SelectedSceneState;
 use crate::dancers::actions::DancersAction;
 use crate::dancers::state as dancers_state;
-use crate::floor::state::FloorPosition;
+use crate::floor::actions::FloorAction;
 use crate::floor::state::SceneRenderPosition;
+use crate::floor::state::{FloorPosition, FloorState, Point};
 use crate::scenes::state::parse_timestamp_seconds;
 use crate::settings::actions::SettingsAction;
 use choreo_master_mobile_json::Color;
@@ -65,9 +66,50 @@ pub fn reduce_with_behaviors(state: &mut ChoreoMainState, action: ChoreoMainActi
         ChoreoMainAction::SelectMode { index } => {
             state.selected_mode_index = index;
             if let Some(mode) = interaction_mode_from_index(index) {
-                state.interaction_mode = mode;
-                refresh_floor_projection(state);
+                apply_mode(state, mode, state.floor_state.selected_positions.len());
             }
+        }
+        ChoreoMainAction::TransformDancers {
+            scene_index,
+            mode,
+            position_index,
+            start,
+            end,
+        } => {
+            if state.selected_scene_index != Some(scene_index)
+                || state.interaction_mode != mode
+                || state.audio_player_state.is_playing
+            {
+                return;
+            }
+            let Some(positions) =
+                transformed_positions(&state.floor_state, mode, position_index, start, end)
+            else {
+                return;
+            };
+            let Some(scene) = state
+                .choreography_settings_state
+                .choreography
+                .scenes
+                .get_mut(scene_index)
+            else {
+                return;
+            };
+            for (p, point) in scene.positions.iter_mut().zip(positions) {
+                p.x = point.x;
+                p.y = point.y;
+            }
+            if let Some(model) = state.scene_models.get_mut(scene_index) {
+                model.clone_from(scene);
+            }
+            refresh_floor_projection(state);
+        }
+        ChoreoMainAction::SetMovementSpline {
+            scene_index,
+            dancer_key,
+            controls,
+        } => {
+            set_movement_spline(state, scene_index, &dancer_key, controls);
         }
         ChoreoMainAction::SetDancerAngle {
             scene_index,
@@ -138,11 +180,7 @@ pub fn reduce_with_behaviors(state: &mut ChoreoMainState, action: ChoreoMainActi
             mode,
             selected_positions_count,
         } => {
-            state.interaction_mode = mode;
-            state.selected_mode_index = interaction_mode_index(mode);
-            state.selected_positions_count = selected_positions_count;
-            state.interaction_state_machine = map_interaction_state(mode, selected_positions_count);
-            refresh_floor_projection(state);
+            apply_mode(state, mode, selected_positions_count);
         }
         ChoreoMainAction::SetScenes { scenes } => {
             state.scenes = scenes;
@@ -199,7 +237,7 @@ pub fn reduce_with_behaviors(state: &mut ChoreoMainState, action: ChoreoMainActi
 
             if let Some(position) = seek_position {
                 sync_audio_position_internal(state, position);
-            } else if state.interaction_mode.edits_orientation()
+            } else if state.interaction_mode.edits_keyframe()
                 && was_playing != state.audio_player_state.is_playing
             {
                 refresh_floor_projection(state);
@@ -256,6 +294,7 @@ pub(crate) fn interaction_mode_from_index(index: i32) -> Option<InteractionMode>
         5 => Some(InteractionMode::LineOfSight),
         6 => Some(InteractionMode::BodyOrientation),
         7 => Some(InteractionMode::HeadPosition),
+        8 => Some(InteractionMode::MovementSpline),
         _ => None,
     }
 }
@@ -270,6 +309,7 @@ fn interaction_mode_index(mode: InteractionMode) -> i32 {
         InteractionMode::LineOfSight => 5,
         InteractionMode::BodyOrientation => 6,
         InteractionMode::HeadPosition => 7,
+        InteractionMode::MovementSpline => 8,
     }
 }
 
@@ -283,7 +323,30 @@ pub(crate) fn map_global_interaction_mode(mode: InteractionMode) -> crate::globa
         InteractionMode::LineOfSight => crate::global::InteractionMode::LineOfSight,
         InteractionMode::BodyOrientation => crate::global::InteractionMode::BodyOrientation,
         InteractionMode::HeadPosition => crate::global::InteractionMode::HeadPosition,
+        InteractionMode::MovementSpline => crate::global::InteractionMode::MovementSpline,
     }
+}
+
+fn apply_mode(state: &mut ChoreoMainState, mode: InteractionMode, count: usize) {
+    use crate::floor::state::InteractionMode as FloorMode;
+    state.interaction_mode = mode;
+    state.selected_mode_index = interaction_mode_index(mode);
+    state.selected_positions_count = count;
+    state.interaction_state_machine = map_interaction_state(mode, count);
+    let floor = &mut state.floor_state;
+    floor.interaction_mode = match mode {
+        InteractionMode::Move => FloorMode::Move,
+        InteractionMode::RotateAroundCenter => FloorMode::RotateAroundCenter,
+        InteractionMode::RotateAroundDancer => FloorMode::RotateAroundDancer,
+        InteractionMode::Scale => FloorMode::Scale,
+        _ => FloorMode::None,
+    };
+    floor.pointer_anchor = None;
+    floor.last_tap_point = None;
+    floor.pinch_distance = None;
+    floor.active_touches.clear();
+    floor.pivot = None;
+    refresh_floor_projection(state);
 }
 
 fn map_interaction_state(
@@ -311,7 +374,8 @@ fn map_interaction_state(
         InteractionMode::View
         | InteractionMode::LineOfSight
         | InteractionMode::BodyOrientation
-        | InteractionMode::HeadPosition => InteractionStateMachineState::Idle,
+        | InteractionMode::HeadPosition
+        | InteractionMode::MovementSpline => InteractionStateMachineState::Idle,
     }
 }
 
@@ -319,6 +383,9 @@ fn select_scene_internal(state: &mut ChoreoMainState, index: usize, keep_audio_p
     let Some(scene) = state.scenes.get(index) else {
         return;
     };
+    if state.selected_scene_index != Some(index) {
+        state.floor_state.pivot = None;
+    }
     state.selected_scene_index = Some(index);
     state.floor_scene_name = Some(scene.name.clone());
     if !keep_audio_position && let Some(timestamp) = scene.timestamp_seconds {
@@ -562,6 +629,99 @@ pub(crate) fn limit_head_turn(degrees: f64) -> f64 {
     degrees.clamp(-90.0, 90.0)
 }
 
+// Preview and commit use the same floor operations. Always transform the original
+// points, so snapping and rotation are independent of intermediate mouse events.
+pub(crate) fn transformed_positions(
+    floor: &FloorState,
+    mode: InteractionMode,
+    index: usize,
+    start: Point,
+    end: Point,
+) -> Option<Vec<FloorPosition>> {
+    if !floor.source_positions.get(index)?.has_dancer {
+        return None;
+    }
+    let action = match mode {
+        InteractionMode::Move => FloorAction::MoveSelectedByDelta {
+            delta_x: end.x - start.x,
+            delta_y: end.y - start.y,
+        },
+        InteractionMode::RotateAroundCenter => {
+            FloorAction::RotateSelectedAroundCenter { start, end }
+        }
+        InteractionMode::RotateAroundDancer if floor.pivot.is_some() => {
+            FloorAction::RotateSelectedAroundPivot { start, end }
+        }
+        InteractionMode::Scale => FloorAction::ScaleSelected { start, end },
+        _ => return None,
+    };
+    let selected_positions =
+        if mode == InteractionMode::Move && !floor.selected_positions.contains(&index) {
+            vec![index]
+        } else if floor.selected_positions.is_empty() {
+            floor
+                .source_positions
+                .iter()
+                .enumerate()
+                .filter_map(|(i, p)| p.has_dancer.then_some(i))
+                .collect()
+        } else {
+            floor.selected_positions.clone()
+        };
+    let mut preview = FloorState {
+        positions: floor.positions.clone(),
+        selected_positions,
+        pivot: floor.pivot,
+        snap_to_grid: floor.snap_to_grid,
+        grid_resolution: floor.grid_resolution,
+        ..FloorState::default()
+    };
+    crate::floor::reducer::reduce(&mut preview, action);
+    preview
+        .positions
+        .iter()
+        .all(|p| p.x.is_finite() && p.y.is_finite())
+        .then_some(preview.positions)
+}
+
+fn set_movement_spline(
+    state: &mut ChoreoMainState,
+    scene_index: usize,
+    key: &str,
+    controls: Option<[FloorPosition; 2]>,
+) {
+    if state.interaction_mode != InteractionMode::MovementSpline
+        || state.audio_player_state.is_playing
+        || state.selected_scene_index != Some(scene_index)
+        || controls
+            .is_some_and(|points| points.iter().any(|p| !p.x.is_finite() || !p.y.is_finite()))
+    {
+        return;
+    }
+
+    let scenes = &mut state.choreography_settings_state.choreography.scenes;
+    let matches_dancer =
+        |p: &PositionModel| p.dancer.as_deref().and_then(dancer_key).as_deref() == Some(key);
+    if !scenes
+        .get(scene_index.saturating_add(1))
+        .is_some_and(|next| next.positions.iter().any(matches_dancer))
+    {
+        return;
+    }
+    let scene = &mut scenes[scene_index];
+    let Some(position) = scene.positions.iter_mut().find(|p| matches_dancer(p)) else {
+        return;
+    };
+    position.curve1_x = controls.map(|[b, _]| b.x);
+    position.curve1_y = controls.map(|[b, _]| b.y);
+    position.curve2_x = controls.map(|[_, c]| c.x);
+    position.curve2_y = controls.map(|[_, c]| c.y);
+    if let Some(model) = state.scene_models.get_mut(scene_index) {
+        model.clone_from(scene);
+    }
+    refresh_floor_projection(state);
+}
+
 fn set_dancer_angle(
     state: &mut ChoreoMainState,
     scene_index: usize,
@@ -622,8 +782,7 @@ pub(crate) fn refresh_floor_projection(state: &mut ChoreoMainState) {
     state.floor_state.dancer_size = choreography.settings.dancer_size.max(1.0);
     state.floor_state.svg_path = state.svg_file_path.clone();
 
-    let editing =
-        state.interaction_mode.edits_orientation() && !state.audio_player_state.is_playing;
+    let editing = state.interaction_mode.edits_keyframe() && !state.audio_player_state.is_playing;
     let (previous_scene, current_scene, next_scene) = if editing {
         selected_scene_context(&state.scene_models, state.selected_scene_index)
     } else {

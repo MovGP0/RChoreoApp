@@ -17,6 +17,7 @@ mod selection_item;
 pub mod state;
 mod tokens;
 mod translations;
+pub(crate) use tokens::color32_from_rgba;
 mod types;
 pub mod ui;
 

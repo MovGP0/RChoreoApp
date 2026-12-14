@@ -45,6 +45,7 @@ pub fn mode_label(mode: InteractionMode) -> &'static str {
         InteractionMode::LineOfSight => "ModeLineOfSight",
         InteractionMode::BodyOrientation => "ModeBodyOrientation",
         InteractionMode::HeadPosition => "ModeHeadPosition",
+        InteractionMode::MovementSpline => "ModeMovementSpline",
     }
 }
 
@@ -75,7 +76,7 @@ pub const fn top_bar_action_count() -> usize {
 }
 
 #[must_use]
-pub fn mode_option_labels(strings: &super::translations::NavBarTranslations) -> [&str; 8] {
+pub fn mode_option_labels(strings: &super::translations::NavBarTranslations) -> [&str; 9] {
     super::state::MODE_OPTIONS.map(|mode| mode_text(strings, mode))
 }
 

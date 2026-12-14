@@ -245,6 +245,7 @@ fn nav_bar_exposes_all_mode_options_in_order() {
             "Line of sight",
             "Body orientation",
             "Head position",
+            "Movement spline",
         ]
     );
 }

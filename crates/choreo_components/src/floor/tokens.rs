@@ -17,7 +17,7 @@ pub fn floor_canvas_color_roles(palette: MaterialPalette) -> FloorCanvasColorRol
 }
 
 #[must_use]
-pub(super) fn color32_from_rgba(color: [u8; 4]) -> egui::Color32 {
+pub(crate) fn color32_from_rgba(color: [u8; 4]) -> egui::Color32 {
     egui::Color32::from_rgba_unmultiplied(color[0], color[1], color[2], color[3])
 }
 

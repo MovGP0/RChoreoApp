@@ -214,21 +214,21 @@ pub fn reduce(state: &mut FloorState, action: FloorAction) {
                 return;
             }
 
-            let current = state.transformation_matrix.scale_x;
             let factor = if delta_y > 0.0 { 1.1 } else { 0.9 };
-            let new_scale = (current * factor).clamp(0.1, 10.0);
-
-            if let Some(cursor_point) = cursor {
-                let world_x = (cursor_point.x - state.transformation_matrix.trans_x) / current;
-                let world_y = (cursor_point.y - state.transformation_matrix.trans_y) / current;
-                state.transformation_matrix.set_uniform_scale(new_scale);
-                state.transformation_matrix.trans_x = cursor_point.x - world_x * new_scale;
-                state.transformation_matrix.trans_y = cursor_point.y - world_y * new_scale;
-            } else {
-                state.transformation_matrix.set_uniform_scale(new_scale);
-            }
-            recompute_layout(state);
-            recompute_geometry(state);
+            let anchor = cursor.unwrap_or_else(|| {
+                Point::new(
+                    state.transformation_matrix.trans_x,
+                    state.transformation_matrix.trans_y,
+                )
+            });
+            transform_viewport(state, anchor, Point::new(0.0, 0.0), factor);
+        }
+        FloorAction::TransformViewport {
+            anchor,
+            translation,
+            zoom_factor,
+        } => {
+            transform_viewport(state, anchor, translation, zoom_factor);
         }
         FloorAction::PointerWheelChangedWithContext {
             canvas_view,
@@ -484,6 +484,20 @@ fn is_notched_wheel_delta(delta: f64) -> bool {
 
     let expected = notch_count * WHEEL_NOTCH_DELTA;
     (magnitude - expected).abs() <= WHEEL_NOTCH_EPSILON
+}
+
+fn transform_viewport(state: &mut FloorState, anchor: Point, translation: Point, zoom_factor: f64) {
+    if !zoom_factor.is_finite() || zoom_factor <= 0.0 {
+        return;
+    }
+    let matrix = &mut state.transformation_matrix;
+    let scale = (matrix.scale_x * zoom_factor).clamp(0.1, 10.0);
+    let ratio = scale / matrix.scale_x;
+    matrix.trans_x = anchor.x + (matrix.trans_x - anchor.x) * ratio + translation.x;
+    matrix.trans_y = anchor.y + (matrix.trans_y - anchor.y) * ratio + translation.y;
+    matrix.set_uniform_scale(scale);
+    recompute_layout(state);
+    recompute_geometry(state);
 }
 
 fn recompute_layout(state: &mut FloorState) {
@@ -760,12 +774,16 @@ fn transform_point(state: &FloorState, point: Point) -> Point {
     )
 }
 
-fn map_floor_coordinate_to_canvas(state: &FloorState, x: f64, y: f64) -> Point {
+pub(crate) fn pixels_per_meter(state: &FloorState) -> f64 {
     let width_meters = f64::from((state.floor_left + state.floor_right).max(1));
     let height_meters = f64::from((state.floor_front + state.floor_back).max(1));
     let scale_x = state.floor_width / width_meters;
     let scale_y = state.floor_height / height_meters;
-    let scale = scale_x.min(scale_y);
+    scale_x.min(scale_y)
+}
+
+pub(crate) fn map_floor_coordinate_to_canvas(state: &FloorState, x: f64, y: f64) -> Point {
+    let scale = pixels_per_meter(state);
     Point::new(state.center_x + x * scale, state.center_y - y * scale)
 }
 

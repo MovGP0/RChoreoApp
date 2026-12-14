@@ -60,6 +60,8 @@ pub(crate) const KEYS: &[&str] = &[
     "ModeBodyOrientation",
     "ModeHeadPosition",
     "OrientationGestureHint",
+    "ModeMovementSpline",
+    "SplineGestureHint",
     "SearchPlaceholder",
     "SceneTimestampMinutesLabel",
     "SceneTimestampSecondsLabel",

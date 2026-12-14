@@ -136,6 +136,15 @@ This document defines all synchronization scenarios for the current/selected tim
 - Dragging a dancer in these modes keeps their coordinates and the viewport fixed. Saving and reopening preserves the edited angles.
 - Covered by `touch_drag_and_double_tap_edit_only_the_active_dancer_angle`.
 
+### 17. Editing a dancer’s outgoing movement spline
+- With playback paused, Movement spline shows outgoing paths. Selecting a dancer reveals two hollow handles in that dancer’s colors. Clicking or tapping empty floor clears the selection. Hidden handles cannot be dragged.
+- Dropdown clicks and scrolling belong to the menu. A release outside the floor ends a pan. In edit modes a drag on a dancer belongs to the active tool.
+- Pause on a scene and select a dancer. Match the destination by identity in the immediately following scene, including non-export cues. A missing destination has no editable spline.
+- Display cubic controls B and C without writing anything on selection. A straight line starts with controls at one third and two thirds. Elevate a quadratic to its exact cubic equivalent on the first edit.
+- Dragging a handle adjusts only the selected dancer’s outgoing curve. Keep both key positions, timing, facing and the partner’s track fixed. Double-tap the dancer to restore straight-line movement.
+- Pan with a finger on the background or the middle mouse button in the editor. Primary mouse drags pan only in View. Pinch or scroll to zoom. Project controls from floor coordinates every frame. Navigation must never change stored geometry.
+- Saving and reopening preserves the edited trajectory. Playback uses the same curve as the preview. Covered by the movement spline tests in `choreo_main_runtime_api_spec.rs`.
+
 ## Floor Update Requirements
 - Floor redraw must happen on:
 - Scene selection change.

@@ -8,9 +8,10 @@ pub enum InteractionMode {
     LineOfSight,
     BodyOrientation,
     HeadPosition,
+    MovementSpline,
 }
 
-pub const MODE_OPTIONS: [InteractionMode; 8] = [
+pub const MODE_OPTIONS: [InteractionMode; 9] = [
     InteractionMode::View,
     InteractionMode::Move,
     InteractionMode::RotateAroundCenter,
@@ -19,6 +20,7 @@ pub const MODE_OPTIONS: [InteractionMode; 8] = [
     InteractionMode::LineOfSight,
     InteractionMode::BodyOrientation,
     InteractionMode::HeadPosition,
+    InteractionMode::MovementSpline,
 ];
 
 #[must_use]

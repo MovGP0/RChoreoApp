@@ -34,12 +34,7 @@ pub(super) fn primitive_to_screen_rect(canvas_rect: Rect, primitive: RectPrimiti
 
 #[must_use]
 pub(super) fn floor_position_radius(state: &FloorState) -> f32 {
-    let width_meters = f64::from((state.floor_left + state.floor_right).max(1));
-    let height_meters = f64::from((state.floor_front + state.floor_back).max(1));
-    let scale_x = state.floor_width / width_meters;
-    let scale_y = state.floor_height / height_meters;
-    let scale = scale_x.min(scale_y);
-
+    let scale = super::reducer::pixels_per_meter(state);
     ((state.dancer_size.max(1.0) * scale) / 2.0) as f32
 }
 

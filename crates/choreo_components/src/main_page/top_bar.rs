@@ -101,13 +101,19 @@ pub(super) fn draw_top_bar(
             if let Some(selected_mode_index) = selected_mode_index
                 && selected_mode_index != previous_mode_index
             {
+                ui.ctx().request_repaint();
                 actions.push(ChoreoMainAction::SelectMode {
                     index: selected_mode_index as i32,
                 });
             }
-            if state.interaction_mode.edits_orientation() && ui.available_width() > 120.0 {
+            if (state.interaction_mode.edits_orientation()
+                || state.interaction_mode == InteractionMode::MovementSpline)
+                && ui.available_width() > 120.0
+            {
                 let hint = if state.audio_player_state.is_playing {
                     "⏸".to_owned()
+                } else if state.interaction_mode == InteractionMode::MovementSpline {
+                    strings.spline_gesture_hint
                 } else if state.interaction_mode == InteractionMode::HeadPosition
                     && !state
                         .floor_state
@@ -193,6 +199,7 @@ pub fn mode_label(mode_index: i32) -> &'static str {
         5 => "Line of sight",
         6 => "Body orientation",
         7 => "Head position",
+        8 => "Movement spline",
         _ => "Mode",
     }
 }
@@ -236,7 +243,7 @@ pub const fn top_bar_action_icon_uris() -> [&'static str; 4] {
 #[must_use]
 pub fn translated_mode_labels(
     strings: &crate::nav_bar::translations::NavBarTranslations,
-) -> [&str; 8] {
+) -> [&str; 9] {
     crate::nav_bar::ui::mode_option_labels(strings)
 }
 
@@ -278,5 +285,6 @@ fn effective_mode_index(state: &ChoreoMainState) -> i32 {
         InteractionMode::LineOfSight => 5,
         InteractionMode::BodyOrientation => 6,
         InteractionMode::HeadPosition => 7,
+        InteractionMode::MovementSpline => 8,
     }
 }

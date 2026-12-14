@@ -108,6 +108,11 @@ pub enum FloorAction {
         svg_path: Option<String>,
     },
     ResetViewport,
+    TransformViewport {
+        anchor: Point,
+        translation: Point,
+        zoom_factor: f64,
+    },
     SetZoom {
         zoom: f64,
     },
@@ -155,6 +160,7 @@ impl FloorAction {
             | Self::SetPlacementRemaining { .. }
             | Self::SetSvgOverlay { .. }
             | Self::ResetViewport
+            | Self::TransformViewport { .. }
             | Self::SetZoom { .. }
             | Self::SetSnapToGrid { .. }
             | Self::InterpolateAudioPosition { .. } => false,
@@ -183,7 +189,9 @@ impl FloorAction {
             | Self::PlacePosition { .. }
             | Self::ClearSelection => "floor.gesture",
             Self::DrawFloor | Self::RedrawFloor => "floor.draw",
-            Self::ResetViewport | Self::SetZoom { .. } => "floor.viewport",
+            Self::ResetViewport | Self::TransformViewport { .. } | Self::SetZoom { .. } => {
+                "floor.viewport"
+            }
             Self::Initialize
             | Self::SetInteractionMode { .. }
             | Self::SetPositions { .. }

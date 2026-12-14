@@ -200,6 +200,10 @@ See `docs/IssueTracking.md` for the current Beads workflow, JSONL export/import 
 
 If you encounter a compile error after a code change you did, keep a note here how to avoid the problem in the future:
 
+- Use double-hash raw strings for JSON fixtures containing hex colors so the color prefix cannot terminate the string.
+- When extracting viewport handlers, move their FloorAction and Point imports too. Unused imports fail the build.
+- When constructing egui 0.37 mouse wheel events in tests, include both the scroll phase and the input source.
+
 - `rspec::describe` requires an explicit environment argument (use `()` when none), and the suite type is `rspec::block::Suite<T>` with `Report` imported for `is_success()`.
 - When using `rspec` in tests, set `exit_on_failure(false)` in `ConfigurationBuilder` to avoid aborting the whole test process and to surface failures in `SuiteReport`.
 - Clippy denies range loops used only for indexing; prefer iterators with `enumerate()` and direct `contains()` for sentinel checks.

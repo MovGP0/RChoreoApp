@@ -32,6 +32,7 @@ pub enum InteractionMode {
     LineOfSight,
     BodyOrientation,
     HeadPosition,
+    MovementSpline,
 }
 
 #[derive(Debug, Default)]

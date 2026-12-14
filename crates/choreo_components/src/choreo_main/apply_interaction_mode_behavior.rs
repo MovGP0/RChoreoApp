@@ -93,7 +93,8 @@ impl ApplyInteractionModeBehavior {
             InteractionMode::View
             | InteractionMode::LineOfSight
             | InteractionMode::BodyOrientation
-            | InteractionMode::HeadPosition => {
+            | InteractionMode::HeadPosition
+            | InteractionMode::MovementSpline => {
                 state_machine.try_apply(&MovePositionsCompletedTrigger);
                 state_machine.try_apply(&RotateAroundCenterCompletedTrigger);
                 state_machine.try_apply(&ScalePositionsCompletedTrigger);

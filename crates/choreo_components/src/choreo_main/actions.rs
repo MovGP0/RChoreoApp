@@ -43,6 +43,18 @@ pub enum ChoreoMainAction {
     SelectMode {
         index: i32,
     },
+    TransformDancers {
+        scene_index: usize,
+        mode: InteractionMode,
+        position_index: usize,
+        start: crate::floor::state::Point,
+        end: crate::floor::state::Point,
+    },
+    SetMovementSpline {
+        scene_index: usize,
+        dancer_key: String,
+        controls: Option<[crate::floor::state::FloorPosition; 2]>,
+    },
     SetDancerAngle {
         scene_index: usize,
         position_index: usize,
@@ -132,6 +144,8 @@ impl ChoreoMainAction {
             | Self::InsertScene { .. }
             | Self::DeleteSelectedScene
             | Self::SelectScene { .. }
+            | Self::TransformDancers { .. }
+            | Self::SetMovementSpline { .. }
             | Self::SetDancerAngle { .. }
             | Self::LinkSelectedSceneToAudioPosition => true,
             Self::FloorAction(action) => action.starts_user_trace_span(),
@@ -179,6 +193,8 @@ impl ChoreoMainAction {
             | Self::LinkSelectedSceneToAudioPosition
             | Self::RequestSaveChoreo
             | Self::SetScenes { .. } => "scenes",
+            Self::TransformDancers { .. } => "floor.positions",
+            Self::SetMovementSpline { .. } => "floor.spline",
             Self::SetDancerAngle { .. } => "floor.orientation",
             Self::SelectScene { .. } => "scenes.list",
             Self::UpdateSceneSearchText(_) => "scenes.search",
