@@ -1,0 +1,66 @@
+* { box-sizing: border-box }
+:root { font: 16px/1.5 "Segoe UI", system-ui, sans-serif; color: #172f39; background: #f9f8f4; --teal: #006d65 }
+body { margin: auto; width: min(1110px, 90%) }
+a { color: inherit; text-decoration: none }
+header, nav, nav a, .brand, .launch, figcaption, .section-title, footer, .files a { display: flex; align-items: center }
+header, .section-title, footer { justify-content: space-between }
+header { padding: 23px 0; border-bottom: 1px solid #d6dddb }
+.brand { font-size: 23px; font-weight: 720; letter-spacing: -.8px; gap: 9px }
+.brand img { margin-top: -6px }
+nav { gap: 28px; font-weight: 550; font-size: 15px }
+nav a { gap: 8px }
+nav a:hover, footer a:hover, .section-title a:hover { text-decoration: underline; text-underline-offset: 4px }
+.hero { display: grid; grid-template-columns: 1fr 1.12fr; align-items: center; gap: 5%; margin: clamp(40px,6vw,82px) 0 }
+.kicker { text-transform: uppercase; letter-spacing: .16em; font-weight: 700; font-size: 12px; color: var(--teal); margin: 0 0 17px }
+h1, h2 { margin: 0; line-height: 1.05; letter-spacing: -.055em; font-weight: 670 }
+h1 { font-size: clamp(42px,5.25vw,68px) }
+em { font-family: Georgia, serif; color: var(--teal); font-weight: 400; letter-spacing: -.06em }
+.intro { color: #455e66; max-width: 425px; font-size: clamp(17px,1.5vw,20px); margin: 22px 0 28px; text-wrap: pretty }
+.launch { width: fit-content; gap: 23px; background: var(--teal); padding: 15px 22px; color: white; border-radius: 12px; font-size: 17px; font-weight: 600 }
+.launch:hover { background: #00544e }
+.launch img { filter: invert(1) }
+figure { margin: 0; padding: 18px 22px; background: #133845; border-radius: 23px; color: #fff; box-shadow: 0 14px 32px #143b421a }
+#floor { display: block; width: 100% }
+#couples { font: 700 14px "Segoe UI", sans-serif; text-anchor: middle; fill: #102d38 }
+figcaption { gap: 15px; padding: 7px 4px 0; font-variant-numeric: tabular-nums; font-size: 13px }
+button { display: grid; place-items: center; cursor: pointer; padding: 0; background: #effdfa; color: #173d48; border: 0; border-radius: 50%; height: 36px; aspect-ratio: 1 }
+button:hover { background: #8ee4d9 }
+input { flex: 1; accent-color: #8ee4d9; min-width: 35px; cursor: pointer; margin: 0; height: 36px }
+:focus-visible { outline: 3px solid #d06d30; outline-offset: 4px }
+h2 { font-size: 32px; letter-spacing: -.04em }
+.section-title span, footer, small { color: #50686e; font-size: 14px }
+.files { display: grid; gap: 16px; grid-template-columns: repeat(3, 1fr); margin: 22px 0 }
+.files a { background: #fff; padding: 22px; gap: 16px; border: 1px solid #d6dddb; border-radius: 15px; font-size: 18px; font-weight: 650; letter-spacing: -.025em }
+.files a:hover { background: #edf9f6; border-color: var(--teal) }
+.files img { width: 34px; opacity: .8 }
+.files small { display: block; font-weight: 400; letter-spacing: normal; margin-top: 3px }
+.files i { width: 24px; height: 24px; margin-left: auto; background-color: var(--teal); mask: url("./DownloadOutline.svg") center/contain no-repeat }
+footer { margin-bottom: 36px; flex-wrap: wrap; gap: 12px; color: var(--teal); font-weight: 550 }
+@media (max-width: 940px) {
+  .files a { padding: 16px; gap: 9px; font-size: 16px }
+  .files img { width: 26px }
+  figure { padding: 12px }
+}
+@media (max-width: 800px) {
+  body { max-width: 560px }
+  .hero, .files { grid-template-columns: 1fr }
+  .hero { gap: 32px; margin: 38px 0 }
+  h1 { font-size: clamp(40px,10.5vw,60px) }
+  .intro { max-width: 32em; margin: 16px 0 22px }
+  .files { gap: 10px }
+  .files a { padding: 15px 20px; font-size: 18px; gap: 16px }
+  .files img { width: 32px }
+  nav { gap: 14px; font-size: 14px }
+  .brand { font-size: 20px; gap: 5px }
+  header { padding: 15px 0 }
+  nav img { display: none }
+  h2 { font-size: 26px }
+  footer { margin-bottom: 24px }
+}
+@media (max-width: 390px) {
+  .brand img { width: 28px }
+  .brand { font-size: 17px }
+  nav { font-size: 13px; gap: 10px }
+  figcaption { gap: 9px }
+  .section-title span { font-size: 12px }
+}

@@ -3,7 +3,7 @@ use super::state::ThemeMode;
 use std::sync::Mutex;
 use std::sync::OnceLock;
 use std::time::Duration;
-use std::time::Instant;
+use web_time::Instant;
 
 struct SystemThemeCache {
     checked_at: Instant,
@@ -14,7 +14,7 @@ static SYSTEM_THEME_CACHE: OnceLock<Mutex<Option<SystemThemeCache>>> = OnceLock:
 
 #[must_use]
 pub fn supports_system_theme_toggle() -> bool {
-    !cfg!(target_arch = "wasm32")
+    !cfg!(any(target_arch = "wasm32", target_os = "ios"))
 }
 
 #[must_use]
@@ -57,7 +57,8 @@ pub fn resolve_effective_theme_mode(
 }
 
 fn detect_system_theme_mode_uncached() -> Option<ThemeMode> {
-    #[cfg(target_arch = "wasm32")]
+    // dark-light returns a constant Light fallback on iOS. Keep the user’s selected theme.
+    #[cfg(any(target_arch = "wasm32", target_os = "ios"))]
     {
         None
     }
@@ -73,7 +74,7 @@ fn detect_system_theme_mode_uncached() -> Option<ThemeMode> {
         }
     }
 
-    #[cfg(all(not(target_arch = "wasm32"), not(target_os = "android")))]
+    #[cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "ios")))]
     {
         match dark_light::detect().ok()? {
             dark_light::Mode::Dark => Some(ThemeMode::Dark),

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Design and rehearse formation choreography. Launch ChoreoApp in your browser or download it for Windows and Android.">
+  <title>ChoreoApp — Formation choreography</title>
+  <link rel="icon" href="./app/app_icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./site.css">
+  <script defer src="./floor.js"></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="./"><img src="./app/app_icon.svg" width="38" height="38" alt="">ChoreoApp</a>
+    <nav>
+      <a href="https://github.com/MovGP0/RChoreoApp/wiki">User guide</a>
+      <a href="https://github.com/MovGP0/RChoreoApp"><img src="./Github.svg" width="21" height="21" alt="">GitHub</a>
+    </nav>
+  </header>
+  <main>
+    <section class="hero">
+      <div>
+        <p class="kicker">Formation dancing</p>
+        <h1>Plan every<br>move <em>together.</em></h1>
+        <p class="intro">Place dancers, shape their paths and play the choreography in time with your music.</p>
+        <a class="launch" href="./app/">Launch web app <img src="./ArrowTopRight.svg" width="23" height="23" alt=""></a>
+      </div>
+      <figure aria-label="Interactive formation example">
+        <svg id="floor" viewBox="0 0 520 292" role="img" aria-label="Four numbered couples following curved paths on a dance floor">
+          <defs>
+            <pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse" x="5" y="11">
+              <path d="M30 0H0V30" fill="none" stroke="#ffffff" stroke-opacity=".14"/>
+            </pattern>
+          </defs>
+          <rect x="5" y="11" width="510" height="270" fill="url(#grid)" stroke="#ffffff" stroke-opacity=".26" rx="4"/>
+          <path d="M260 11V281M5 146H515" stroke="#ffffff" stroke-opacity=".24" stroke-dasharray="4 5"/>
+          <g id="paths" fill="none" stroke-width="2.5" stroke-dasharray="4 7" stroke-linecap="round">
+            <path stroke="#ffac85" d="M60 218C170 228 120 52 232 58"/>
+            <path stroke="#8ee4d9" d="M60 75C180 78 212 242 323 230"/>
+            <path stroke="#ffac85" d="M460 75C350 64 400 240 288 234"/>
+            <path stroke="#8ee4d9" d="M460 218C340 215 308 51 197 63"/>
+          </g>
+          <g id="couples"></g>
+        </svg>
+        <figcaption>
+          <button type="button" aria-label="Play formation preview"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><path d="M5 3L17 10 5 17Z"/></svg></button>
+          <input type="range" min="0" max="8000" value="2750" step="10" aria-label="Formation preview time">
+          <output>0:02 / 0:08</output>
+        </figcaption>
+      </figure>
+    </section>
+    <section class="downloads" aria-labelledby="heading">
+      <div class="section-title"><h2 id="heading">Downloads</h2><span>v{{version}} · <a href="https://github.com/MovGP0/RChoreoApp/commit/{{revision}}">{{revision}}</a></span></div>
+      <div class="files">
+        <a download href="./downloads/ChoreoApp-windows-x64.exe">
+          <img src="./MicrosoftWindows.svg" alt=""><span>Windows x64<small>EXE · {{ChoreoApp-windows-x64.exe}}</small></span><i></i>
+        </a>
+        <a download href="./downloads/ChoreoApp-windows-arm64.exe">
+          <img src="./MicrosoftWindows.svg" alt=""><span>Windows ARM64<small>EXE · {{ChoreoApp-windows-arm64.exe}}</small></span><i></i>
+        </a>
+        <a download href="./downloads/ChoreoApp-android.apk">
+          <img src="./Android.svg" alt=""><span>Android<small>APK · {{ChoreoApp-android.apk}}</small></span><i></i>
+        </a>
+      </div>
+      <footer>
+        <a href="https://github.com/MovGP0/RChoreoApp/blob/main/docs/Installation.md">Which version do I need?</a>
+        <a href="./downloads/SHA256SUMS" download>SHA-256 checksums</a>
+      </footer>
+    </section>
+  </main>
+</body>
+</html>

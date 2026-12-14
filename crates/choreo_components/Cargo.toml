@@ -15,6 +15,7 @@ otel = [
 ]
 
 [dependencies]
+web-time.workspace = true
 egui.workspace = true
 egui_extras = { workspace = true, features = ["svg"] }
 egui-material3.workspace = true
@@ -39,10 +40,12 @@ crossbeam-channel.workspace = true
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 awedio.workspace = true
 tempfile.workspace = true
-dark-light = "3.0.0"
 dirs = "7.0.0"
 rodio = "0.23.0"
 symphonia = { version = "0.6.1", default-features = false, features = ["mp3", "wav"] }
+
+[target.'cfg(not(any(target_arch = "wasm32", target_os = "ios")))'.dependencies]
+dark-light = "3.0.0"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 web-sys = { workspace = true, features = ["Window", "Storage", "HtmlAudioElement", "HtmlMediaElement", "Blob", "BlobPropertyBag", "Url", "HtmlAnchorElement", "Document", "Element"] }
@@ -60,7 +63,8 @@ robius-android-env="0.2.0"
 ndk-context = "0.1.1"
 
 [target.'cfg(target_os = "ios")'.dependencies]
-objc = "0.2.7"
+objc2 = "0.6.5"
+objc2-ui-kit = { version = "0.3.2", default-features = false, features = ["UIFeedbackGenerator", "UIImpactFeedbackGenerator"] }
 
 [dev-dependencies]
 rspec.workspace = true

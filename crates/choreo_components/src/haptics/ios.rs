@@ -1,11 +1,13 @@
 #![cfg(target_os = "ios")]
 
-use objc::class;
-use objc::msg_send;
-use objc::runtime::Object;
+use objc2::MainThreadMarker;
+use objc2::MainThreadOnly;
+use objc2_ui_kit::UIImpactFeedbackGenerator;
+use objc2_ui_kit::UIImpactFeedbackStyle;
 
 use super::HapticFeedback;
 
+#[derive(Default)]
 pub struct IosHapticFeedback;
 
 impl IosHapticFeedback {
@@ -20,17 +22,18 @@ impl HapticFeedback for IosHapticFeedback {
         true
     }
 
-    #[allow(unsafe_code)]
     fn perform_click(&self) {
-        // SAFETY: This module is compiled only for iOS. The selectors and object
-        // lifetime match UIImpactFeedbackGenerator's Objective-C API contract.
-        unsafe {
-            let generator: *mut Object = msg_send![class!(UIImpactFeedbackGenerator), alloc];
-            let generator: *mut Object = msg_send![generator, initWithStyle: 0];
-            let _: () = msg_send![generator, prepare];
-            let _: () = msg_send![generator, impactOccurred];
-            let _: () = msg_send![generator, release];
-        }
+        let Some(main_thread) = MainThreadMarker::new() else {
+            return;
+        };
+        // The shared shell has no UIView to pass to the newer view-based initializer.
+        #[allow(deprecated)]
+        let generator = UIImpactFeedbackGenerator::initWithStyle(
+            UIImpactFeedbackGenerator::alloc(main_thread),
+            UIImpactFeedbackStyle::Light,
+        );
+        generator.prepare();
+        generator.impactOccurred();
     }
 }
 

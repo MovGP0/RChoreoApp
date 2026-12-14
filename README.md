@@ -1,5 +1,12 @@
 # ChoreoApp (Rust+egui Version)
 
+[Open ChoreoApp and download the latest published build](https://movgp0.github.io/RChoreoApp/)
+
+- [Illustrated user guide](https://github.com/MovGP0/RChoreoApp/wiki) includes a practice routine and release screenshots.
+- [Installation and first rehearsal](docs/Installation.md) covers the browser, Windows x64, Windows ARM64 and Android sideloading.
+- [GitHub builds and manual Pages deployment](docs/Publishing.md) explains the build matrix, Android signing, releases and rollback.
+- [Store publishing](docs/AppStores.md) covers Microsoft Store, Google Play, Mac App Store and the iOS App Store.
+
 ## Toolchain
 
 This workspace uses Rust 2024 edition crates and declares `rust-version = "1.100.1"` as its MSRV in the root `Cargo.toml`. Use Rust 1.100.1 or newer for local builds.
@@ -10,8 +17,8 @@ Release builds use the root `Cargo.toml` profile with full LTO, one codegen unit
 
 ## Crates
 
-- `crates/shared`: shared Rust logic
-- `apps/desktop`: Windows/macOS/Linux (and iOS via cross-compile)
+- `crates/`: shared models, UI, file handling, audio and translations
+- `apps/desktop`: Windows, macOS and Linux
 - `apps/android`: Android `cdylib` entry point
 - `apps/wasm`: WebAssembly build
 
@@ -25,13 +32,13 @@ cargo run -p rchoreo_desktop
 
 ```sh
 cargo install wasm-pack
-wasm-pack build --release --target web apps/wasm
+wasm-pack build --release --target web apps/wasm -- --locked
 ```
 
 Serve the `apps/wasm/index.html` over a local web server.
 
 ```sh
-python -m http.server
+python -m http.server 8000 --directory apps/wasm
 ```
 
 ## Android
@@ -40,7 +47,7 @@ python -m http.server
 
 1. Install Rust with rustup and add the Android targets you plan to build.
 2. Install the Android SDK and NDK (Android Studio is fine). Ensure these SDK components are installed:
-   - Android SDK Platform (an API level, e.g., Android 34)
+   - Android SDK Platform 36 (matching the APK workflow)
    - Android SDK Build-Tools
    - Platform Tools
    - NDK (Side by side)
@@ -126,12 +133,4 @@ rust-script .\scripts\run_android.rs -- --logcat
 
 ## iOS
 
-The desktop target can be cross-compiled for iOS with the appropriate Rust targets and an Xcode-based packaging flow on macOS.
-Add the iOS Rust targets, then cross-compile the `rchoreo_desktop` crate
-and wire it into an Xcode project as described in the eframe/egui iOS guidance:
-
-```sh
-rustup target add aarch64-apple-ios
-rustup target add aarch64-apple-ios-sim
-cargo build --target aarch64-apple-ios -p rchoreo_desktop
-```
+CI checks the shared Rust library for ARM64 devices and the Apple silicon simulator. An iOS app target and Xcode project are still needed. See [iOS and iPadOS](docs/AppStores.md#ios-and-ipados) and [running the desktop app on a Mac](docs/AppStores.md#run-on-a-mac-first).

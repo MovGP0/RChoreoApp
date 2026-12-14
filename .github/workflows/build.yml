@@ -1,0 +1,61 @@
+name: Build all targets
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: ./.github/workflows/targets.yml
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+
+  ios-check:
+    name: iOS shared code (device and simulator)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+      - name: Check device and simulator libraries
+        run: |
+          xcrun --sdk iphoneos --show-sdk-path
+          xcrun --sdk iphonesimulator --show-sdk-path
+          cargo check --locked -p choreo_components --target aarch64-apple-ios --target aarch64-apple-ios-sim
+
+  release:
+    name: Attach downloads to the version release
+    needs: build
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: "rchoreo_*-*"
+          merge-multiple: true
+      - uses: actions/download-artifact@v8
+        with:
+          name: downloads
+      - name: Publish release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" rchoreo_*.zip ChoreoApp-*.exe ChoreoApp-*.apk SHA256SUMS --clobber
+          else
+            gh release create "$TAG" --verify-tag --title "ChoreoApp $TAG" --generate-notes rchoreo_*.zip ChoreoApp-*.exe ChoreoApp-*.apk SHA256SUMS
+          fi

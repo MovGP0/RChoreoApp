@@ -9,6 +9,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+web-time.workspace = true
 egui.workspace = true
 egui_extras = { workspace = true, features = ["svg"] }
 egui-material3.workspace = true

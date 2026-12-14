@@ -1,0 +1,216 @@
+name: Build application packages
+
+on:
+  workflow_call:
+    inputs:
+      prepare_pages:
+        type: boolean
+        default: false
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        required: false
+      ANDROID_KEYSTORE_PASSWORD:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    name: ${{ matrix.platform }} (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux
+            arch: x64
+            runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+          - platform: linux
+            arch: arm64
+            runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+          - platform: windows
+            arch: x64
+            runner: windows-2025
+            target: x86_64-pc-windows-msvc
+          - platform: windows
+            arch: arm64
+            runner: windows-11-arm
+            target: aarch64-pc-windows-msvc
+          - platform: macos
+            arch: x64
+            runner: macos-15-intel
+            target: x86_64-apple-darwin
+          - platform: macos
+            arch: arm64
+            runner: macos-15
+            target: aarch64-apple-darwin
+    env:
+      ARCHIVE: rchoreo_desktop-${{ matrix.platform }}-${{ matrix.arch }}
+      BIN_DIR: target/${{ matrix.target }}/release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Linux audio and windowing libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            zip pkg-config libasound2-dev libfontconfig1-dev libegl-dev libgl-dev \
+            libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev \
+            libx11-dev libx11-xcb-dev libxrandr-dev libxinerama-dev \
+            libxcursor-dev libxi-dev libxext-dev libxfixes-dev
+          pkg-config --modversion alsa
+      - name: Check macOS SDK
+        if: runner.os == 'macOS'
+        run: xcrun --sdk macosx --show-sdk-path
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Build desktop app
+        run: cargo build --locked --release -p rchoreo_desktop --target ${{ matrix.target }}
+      - name: Package Linux or macOS binary
+        if: runner.os != 'Windows'
+        run: zip -j "$ARCHIVE.zip" "$BIN_DIR/rchoreo_desktop"
+      - name: Package Windows executable
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: Compress-Archive -LiteralPath "$env:BIN_DIR/rchoreo_desktop.exe" -DestinationPath "$env:ARCHIVE.zip"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.ARCHIVE }}
+          path: ${{ env.ARCHIVE }}.zip
+          if-no-files-found: error
+
+  android:
+    name: Android APK (ARM64 and x86_64)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Set up Android SDK and NDK
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.14206865"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
+          echo "ANDROID_JAR=$ANDROID_HOME/platforms/android-36/android.jar" >> "$GITHUB_ENV"
+          echo "ANDROID_D8_JAR=$ANDROID_HOME/build-tools/36.0.0/lib/d8.jar" >> "$GITHUB_ENV"
+      - name: Install cargo-apk
+        run: cargo install cargo-apk --version 0.10.0 --locked
+      - name: Build an installable test APK for both manifest ABIs
+        shell: bash
+        run: |
+          cargo fetch --locked --target aarch64-linux-android --target x86_64-linux-android
+          export CARGO_APK_RELEASE_KEYSTORE="$RUNNER_TEMP/ci.jks"
+          export CARGO_APK_RELEASE_KEYSTORE_PASSWORD="$(openssl rand -hex 24)"
+          keytool -genkeypair -keystore "$CARGO_APK_RELEASE_KEYSTORE" -alias ci \
+            -storepass:env CARGO_APK_RELEASE_KEYSTORE_PASSWORD \
+            -keypass:env CARGO_APK_RELEASE_KEYSTORE_PASSWORD \
+            -keyalg RSA -keysize 2048 -validity 365 -dname "CN=ChoreoApp CI"
+          cargo apk build --release --lib -p rchoreo_android
+          git diff --exit-code -- Cargo.lock
+      - name: Apply the sideload signing key when configured
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [[ -z "$KEYSTORE" && -z "$STORE_PASSWORD" ]]; then
+            echo "::warning::Using a temporary signing key. Android updates will require a reinstall."
+            exit 0
+          fi
+          : "${KEYSTORE:?Missing ANDROID_KEYSTORE_BASE64}" "${STORE_PASSWORD:?Missing ANDROID_KEYSTORE_PASSWORD}"
+          key="$RUNNER_TEMP/sideload.jks"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEYSTORE" | base64 --decode > "$key"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$key" \
+            --ks-pass env:STORE_PASSWORD --key-pass env:STORE_PASSWORD \
+            target/release/apk/rchoreo_android.apk
+      - name: Verify signature and both native libraries
+        run: |
+          apk=target/release/apk/rchoreo_android.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$apk"
+          for abi in arm64-v8a x86_64; do
+            unzip -t "$apk" "lib/$abi/librchoreo_android.so"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rchoreo_android
+          path: target/release/apk/rchoreo_android.apk
+          if-no-files-found: error
+
+  web:
+    name: Web (WASM)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Install wasm-pack
+        run: cargo install wasm-pack --version 0.15.1 --locked
+      - name: Build and verify static site
+        run: |
+          wasm-pack build --release --target web apps/wasm -- --locked
+          mkdir dist
+          cp apps/wasm/index.html apps/wasm/app_icon.svg dist/
+          cp -R apps/wasm/pkg dist/pkg
+          test -s dist/pkg/rchoreo_wasm.js
+          test -s dist/pkg/rchoreo_wasm_bg.wasm
+          (cd dist && zip -r ../rchoreo_wasm-web.zip .)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rchoreo_wasm-web
+          path: rchoreo_wasm-web.zip
+          if-no-files-found: error
+
+  site:
+    name: Assemble website and verify downloads
+    needs: [desktop, android, web]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: rchoreo_*
+          merge-multiple: true
+          path: artifacts
+      - name: Package website
+        run: python3 scripts/package_site.py artifacts site
+      - name: Test the packaged homepage and launch the app in Chrome
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts playwright-core@1.62.1
+          mkdir preview
+          ln -s "$PWD/site" preview/RChoreoApp
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory preview &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl --retry 5 --retry-connrefused --fail --silent http://127.0.0.1:8765/RChoreoApp/ > /dev/null
+          node scripts/web_smoke_spec.cjs http://127.0.0.1:8765/RChoreoApp/
+      - name: Verify published binaries
+        working-directory: site/downloads
+        run: sha256sum --check SHA256SUMS
+      - uses: actions/upload-artifact@v7
+        with:
+          name: downloads
+          path: site/downloads/
+          if-no-files-found: error
+      - uses: actions/upload-pages-artifact@v5
+        if: inputs.prepare_pages
+        with:
+          path: site
