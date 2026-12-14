@@ -54,8 +54,16 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
+          options=()
+          if [[ "$TAG" == *-* ]]; then
+            options+=(--prerelease)
+          fi
           if gh release view "$TAG" >/dev/null 2>&1; then
+            if [[ "$TAG" == *-* ]]; then
+              echo "Keeping the existing prerelease and its verified assets."
+              exit 0
+            fi
             gh release upload "$TAG" rchoreo_*.zip ChoreoApp-*.exe ChoreoApp-*.apk SHA256SUMS --clobber
           else
-            gh release create "$TAG" --verify-tag --title "ChoreoApp $TAG" --generate-notes rchoreo_*.zip ChoreoApp-*.exe ChoreoApp-*.apk SHA256SUMS
+            gh release create "$TAG" --verify-tag "${options[@]}" --title "ChoreoApp $TAG" --generate-notes rchoreo_*.zip ChoreoApp-*.exe ChoreoApp-*.apk SHA256SUMS
           fi

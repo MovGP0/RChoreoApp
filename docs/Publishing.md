@@ -7,7 +7,7 @@ The [project website](https://movgp0.github.io/RChoreoApp/) changes only when a 
 | Goal | Workflow | Trigger and result |
 | --- | --- | --- |
 | Validate a change or download test builds | [Build all targets](../.github/workflows/build.yml) | Pull requests, pushes to `main`, pushes of `v*` tags and manual runs. Builds all targets and assembles the site. |
-| Publish a versioned GitHub Release | [Build all targets](../.github/workflows/build.yml) | A pushed `v*` tag also creates or updates the release. A rerun replaces matching assets. Pages stays unchanged. |
+| Publish a versioned GitHub Release | [Build all targets](../.github/workflows/build.yml) | A pushed `v*` tag creates a release. Tags with a hyphen create prereleases. A rerun replaces stable assets and preserves existing prereleases. Pages stays unchanged. |
 | Update the public website | [Publish website and downloads to GitHub Pages](../.github/workflows/build-wasm.yml) | Manual dispatch only. Reuse an approved build or rebuild the selected revision. |
 
 Both entry points call [targets.yml](../.github/workflows/targets.yml). Check the matrix there for exact Rust target triples, [hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) and pinned packaging tools.
@@ -61,7 +61,8 @@ apksigner verify --print-certs ChoreoApp-android.apk
 1. Find a successful **Build all targets** run triggered by a push to `main`. Copy the number after `/actions/runs/` in its URL. The original build artifacts must still be available.
 2. Select `main` in the Pages workflow and enter that number in **source_run**. The workflow checks the run's repository, branch, event, workflow and success status. It checks out that exact commit, assembles the site and compares the checksums with the tested downloads.
 3. To also create a public prerelease at that commit, enter an unused tag such as `v0.1.0-rc.1` in **prerelease_tag**. Leave the tag empty for a website-only deployment. The APK, EXEs and hashes are identical across both destinations. This avoids signing a second APK with another temporary key.
-4. If the release succeeds and deployment fails, repeat with the same run ID and an empty tag. Reusing the existing tag is rejected.
+4. If GitHub denies automatic tag creation on an older commit, a maintainer can push the tag at the exact tested SHA. Cancel the redundant tag build before it publishes separately, then repeat with the same run ID and tag. The workflow rejects tags at any other commit and will not replace an existing release.
+5. If the release succeeds and deployment fails, repeat with the same run ID and an empty tag.
 
 ### Public files
 

@@ -109,12 +109,17 @@ jobs:
           REVISION: ${{ needs.reuse.outputs.revision }}
         run: |
           sha256sum --check SHA256SUMS
-          gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" |
-            jq -e --arg ref "refs/tags/$TAG" 'all(.[]; .ref != $ref)' >/dev/null || {
-              echo "::error::Choose a new prerelease tag"
+          refs=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG")
+          target=(--target "$REVISION")
+          if jq -e --arg ref "refs/tags/$TAG" 'any(.[]; .ref == $ref)' <<< "$refs" >/dev/null; then
+            tag_sha=$(gh api "repos/$GH_REPO/commits/refs/tags/$TAG" --jq .sha)
+            [[ "$tag_sha" == "$REVISION" ]] || {
+              echo "::error::The tag points to a different commit"
               exit 1
             }
-          gh release create "$TAG" --target "$REVISION" --prerelease \
+            target=(--verify-tag)
+          fi
+          gh release create "$TAG" "${target[@]}" --prerelease \
             --title "ChoreoApp $TAG" --generate-notes \
             --notes "Test build for Windows, Linux, macOS, Android and the web. See the [illustrated guide](https://github.com/$GH_REPO/wiki) for a practice routine. Back up your work before testing. Android builds signed with different keys require a fresh installation." \
             rchoreo_*.zip ChoreoApp-*.exe ChoreoApp-*.apk SHA256SUMS
