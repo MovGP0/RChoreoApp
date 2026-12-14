@@ -16,6 +16,9 @@ pub struct NavBarTranslations {
     pub mode_rotate_around_dancer: String,
     pub mode_scale: String,
     pub mode_line_of_sight: String,
+    pub mode_body_orientation: String,
+    pub mode_head_position: String,
+    pub orientation_gesture_hint: String,
 }
 
 #[must_use]
@@ -33,6 +36,9 @@ pub fn nav_bar_translations(locale: &str) -> NavBarTranslations {
         mode_rotate_around_dancer: t(locale, "ModeRotateAroundDancer"),
         mode_scale: t(locale, "ModeScale"),
         mode_line_of_sight: t(locale, "ModeLineOfSight"),
+        mode_body_orientation: t(locale, "ModeBodyOrientation"),
+        mode_head_position: t(locale, "ModeHeadPosition"),
+        orientation_gesture_hint: t(locale, "OrientationGestureHint"),
     }
 }
 
@@ -45,5 +51,7 @@ pub fn mode_text(strings: &NavBarTranslations, mode: InteractionMode) -> &str {
         InteractionMode::RotateAroundDancer => strings.mode_rotate_around_dancer.as_str(),
         InteractionMode::Scale => strings.mode_scale.as_str(),
         InteractionMode::LineOfSight => strings.mode_line_of_sight.as_str(),
+        InteractionMode::BodyOrientation => strings.mode_body_orientation.as_str(),
+        InteractionMode::HeadPosition => strings.mode_head_position.as_str(),
     }
 }

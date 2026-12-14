@@ -10,6 +10,7 @@ use egui::Ui;
 use egui::UiBuilder;
 use egui::Vec2;
 use egui::Vec2b;
+use egui::emath::GuiRounding as _;
 use egui::emath::TSTransform;
 use egui::pos2;
 use egui::vec2;
@@ -79,6 +80,7 @@ pub struct ScrollViewResponse<R> {
 pub struct MaterialScrollArea {
     id: Option<Id>,
     scroll_area: ScrollArea,
+    bounce_on_overscroll: bool,
 }
 
 impl MaterialScrollArea {
@@ -97,7 +99,15 @@ impl MaterialScrollArea {
         Self {
             id: None,
             scroll_area: ScrollArea::new(direction_enabled),
+            bounce_on_overscroll: false,
         }
+    }
+
+    /// Move rows vertically within a fixed viewport when scrolling past either edge.
+    #[must_use]
+    pub fn bounce_on_overscroll(mut self) -> Self {
+        self.bounce_on_overscroll = true;
+        self
     }
 
     #[must_use]
@@ -139,23 +149,37 @@ impl MaterialScrollArea {
             .ctx()
             .data(|data| data.get_temp::<StretchOverscrollState>(stretch_state_id))
             .unwrap_or_default();
+        let origin = ui.available_rect_before_wrap().min;
         let output = self.scroll_area.show_viewport(ui, |ui, viewport| {
-            let clip_rect = ui.clip_rect();
             let content_rect = ui.max_rect();
-            let transform = stretch_transform_for_overscroll(clip_rect, prior_overscroll.stretch_y);
+            let clip_rect = ui.clip_rect();
+            let (clip_rect, transform) = if self.bounce_on_overscroll {
+                let offset =
+                    vec2(0.0, prior_overscroll.stretch_y).round_to_pixels(ui.pixels_per_point());
+                (
+                    clip_rect.intersect(Rect::from_min_size(origin, viewport.size())),
+                    TSTransform::from_translation(offset),
+                )
+            } else {
+                (
+                    clip_rect,
+                    stretch_transform_for_overscroll(clip_rect, prior_overscroll.stretch_y),
+                )
+            };
 
-            ui.ctx().set_sublayer(ui.layer_id(), stretch_layer_id);
-            ui.ctx().set_transform_layer(stretch_layer_id, transform);
+            // egui resolves touch drags on the scroll area's own layer. Keep rows
+            // there unless a wheel bounce actually needs a translated sublayer.
+            let mut rows = UiBuilder::new().max_rect(content_rect);
+            if !self.bounce_on_overscroll || transform != TSTransform::IDENTITY {
+                ui.ctx().set_sublayer(ui.layer_id(), stretch_layer_id);
+                ui.ctx().set_transform_layer(stretch_layer_id, transform);
+                rows = rows.layer_id(stretch_layer_id);
+            }
 
-            ui.scope_builder(
-                UiBuilder::new()
-                    .layer_id(stretch_layer_id)
-                    .max_rect(content_rect),
-                |ui| {
-                    ui.set_clip_rect(transform.inverse() * clip_rect);
-                    add_contents(ui, viewport)
-                },
-            )
+            ui.scope_builder(rows, |ui| {
+                ui.set_clip_rect(transform.inverse() * clip_rect);
+                add_contents(ui, viewport)
+            })
             .inner
         });
 
@@ -165,11 +189,19 @@ impl MaterialScrollArea {
             output.inner_rect,
             output.content_size.y,
             output.state.clamped_offset().y,
+            !self.bounce_on_overscroll,
         );
-        ui.ctx().set_transform_layer(
-            stretch_layer_id,
-            stretch_transform_for_overscroll(output.inner_rect, stretch),
-        );
+        // A bounce uses the same translation for clipping, painting and hit testing.
+        // Apply its updated offset on the next frame, including the return to zero.
+        if stretch != 0.0 || prior_overscroll.stretch_y != 0.0 {
+            ui.ctx().request_repaint();
+        }
+        if !self.bounce_on_overscroll {
+            ui.ctx().set_transform_layer(
+                stretch_layer_id,
+                stretch_transform_for_overscroll(output.inner_rect, stretch),
+            );
+        }
 
         output.inner
     }
@@ -248,6 +280,7 @@ fn apply_stretch_overscroll(
     viewport_rect: Rect,
     content_height: f32,
     scroll_offset_y: f32,
+    stretch_on_drag: bool,
 ) -> f32 {
     if viewport_rect.height() <= 0.0 {
         return 0.0;
@@ -262,7 +295,8 @@ fn apply_stretch_overscroll(
         0.0
     };
     let is_pointer_down = ui.input(|input| input.pointer.primary_down());
-    let drag_delta_y = if is_hovering && is_pointer_down {
+    // egui already supplies a vertical bounce for touch and trackpad gestures.
+    let drag_delta_y = if stretch_on_drag && is_hovering && is_pointer_down {
         ui.input(|input| input.pointer.delta().y)
     } else {
         0.0
@@ -295,10 +329,6 @@ fn apply_stretch_overscroll(
     if wheel_delta_y == 0.0 && drag_delta_y == 0.0 {
         overscroll.stretch_y =
             relax_overscroll_toward_rest(overscroll.stretch_y, ui.input(|input| input.stable_dt));
-    }
-
-    if overscroll.stretch_y != 0.0 {
-        ui.ctx().request_repaint();
     }
 
     ui.ctx()

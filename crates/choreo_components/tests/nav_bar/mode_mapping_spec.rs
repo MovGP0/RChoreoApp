@@ -42,6 +42,8 @@ fn mode_mapping_round_trips_all_modes() {
         InteractionMode::RotateAroundDancer,
         InteractionMode::Scale,
         InteractionMode::LineOfSight,
+        InteractionMode::BodyOrientation,
+        InteractionMode::HeadPosition,
     ];
 
     let mut errors = Vec::new();

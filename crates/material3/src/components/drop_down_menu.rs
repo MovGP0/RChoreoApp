@@ -67,6 +67,7 @@ pub fn mode_dropdown(
                         ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
 
                         MaterialScrollArea::vertical()
+                            .bounce_on_overscroll()
                             .max_height(menu_height)
                             .show(ui, |ui| {
                                 ui.set_min_width(width);
@@ -227,6 +228,44 @@ mod tests {
     use super::dropdown_menu_layer_order;
     use super::dropdown_menu_position;
     use super::should_close_dropdown_popup_for_input;
+
+    #[test]
+    fn dropdown_overscroll_moves_menu_items_without_scaling_or_moving_the_clip() {
+        let context = egui::Context::default();
+        let id = egui::Id::unique("scrollable menu");
+        let labels = ["First", "Two", "Three", "Four", "Five", "Six", "Last"];
+        let frame = |scroll_y: f32| {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_max(pos2(0.0, 0.0), pos2(360.0, 520.0))),
+                events: vec![egui::Event::PointerMoved(pos2(80.0, 100.0))],
+                ..egui::RawInput::default()
+            };
+            let mut output = context.run_ui(input, |ui| {
+                ui.input_mut(|input| input.smooth_scroll_delta.y = scroll_y);
+                egui::Popup::open_id(ui.ctx(), id.with("popup"));
+                let _ = super::mode_dropdown(ui, id, Some(1), &labels, true, 200.0, 40.0);
+            });
+            output.textures_delta.clear();
+            output
+                .shapes
+                .into_iter()
+                .find_map(|shape| match shape.shape {
+                    egui::Shape::Text(text) if text.galley.text() == "First" => {
+                        Some((text.pos, shape.clip_rect))
+                    }
+                    _ => None,
+                })
+        };
+        let _ = frame(0.0);
+        let _ = frame(0.0);
+        let (start, clip) = frame(0.0).expect("first menu entry");
+        let _ = frame(60.0);
+        let (bounced, bounce_clip) = frame(60.0).expect("first menu entry during overscroll");
+        assert!(
+            bounced.y > start.y && bounced.x == start.x && bounce_clip == clip,
+            "expected only vertical movement, got {start:?} -> {bounced:?}, {clip:?} -> {bounce_clip:?}"
+        );
+    }
 
     #[test]
     fn dropdown_menu_uses_normal_app_overlay_layer_below_tooltips() {

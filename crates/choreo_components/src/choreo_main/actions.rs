@@ -43,6 +43,11 @@ pub enum ChoreoMainAction {
     SelectMode {
         index: i32,
     },
+    SetDancerAngle {
+        scene_index: usize,
+        position_index: usize,
+        degrees: Option<f64>,
+    },
     ResetFloorViewport,
     NavigateToSettings,
     NavigateToMain,
@@ -127,6 +132,7 @@ impl ChoreoMainAction {
             | Self::InsertScene { .. }
             | Self::DeleteSelectedScene
             | Self::SelectScene { .. }
+            | Self::SetDancerAngle { .. }
             | Self::LinkSelectedSceneToAudioPosition => true,
             Self::FloorAction(action) => action.starts_user_trace_span(),
             Self::AudioPlayerAction(action) => action.starts_user_trace_span(),
@@ -173,6 +179,7 @@ impl ChoreoMainAction {
             | Self::LinkSelectedSceneToAudioPosition
             | Self::RequestSaveChoreo
             | Self::SetScenes { .. } => "scenes",
+            Self::SetDancerAngle { .. } => "floor.orientation",
             Self::SelectScene { .. } => "scenes.list",
             Self::UpdateSceneSearchText(_) => "scenes.search",
             Self::ToggleNav

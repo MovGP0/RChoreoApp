@@ -9,6 +9,9 @@ pub struct Position {
     pub dancer: Option<Dancer>,
     #[serde(rename = "O", skip_serializing_if = "Option::is_none")]
     pub orientation: Option<f64>,
+    /// Signed clockwise degrees relative to the chest. None means unrecorded.
+    #[serde(rename = "HeadAngle", skip_serializing_if = "Option::is_none")]
+    pub head_angle: Option<f64>,
     #[serde(rename = "X")]
     pub x: f64,
     #[serde(rename = "Y")]

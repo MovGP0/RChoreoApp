@@ -495,6 +495,7 @@ fn build_json_scene(dancer_a: &Dancer, dancer_b: &Dancer) -> Scene {
             Position {
                 dancer: Some(dancer_a.clone()),
                 orientation: Some(90.0),
+                head_angle: None,
                 x: 1.25,
                 y: 2.5,
                 curve1_x: Some(0.1),
@@ -509,6 +510,7 @@ fn build_json_scene(dancer_a: &Dancer, dancer_b: &Dancer) -> Scene {
             Position {
                 dancer: Some(dancer_b.clone()),
                 orientation: None,
+                head_angle: None,
                 x: 4.0,
                 y: 5.0,
                 curve1_x: None,
@@ -644,6 +646,7 @@ fn build_model_scene(dancer_a: Rc<DancerModel>, dancer_b: Rc<DancerModel>) -> Sc
     scene.positions.push(PositionModel {
         dancer: Some(dancer_a),
         orientation: Some(90.0),
+        head_angle: None,
         x: 1.25,
         y: 2.5,
         curve1_x: Some(0.1),
@@ -659,6 +662,7 @@ fn build_model_scene(dancer_a: Rc<DancerModel>, dancer_b: Rc<DancerModel>) -> Sc
     scene.positions.push(PositionModel {
         dancer: Some(dancer_b),
         orientation: None,
+        head_angle: None,
         x: 4.0,
         y: 5.0,
         curve1_x: None,

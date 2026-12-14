@@ -10,7 +10,6 @@ use crate::material::components::hamburger_toggle_button;
 use crate::material::icons as ui_icons;
 use crate::material::icons::UiIconKey;
 use crate::material::styling::material_typography::TypographyRole;
-use crate::nav_bar::translations::mode_text;
 use crate::nav_bar::translations::nav_bar_translations;
 
 use super::layout::GRID_12_PX;
@@ -106,6 +105,25 @@ pub(super) fn draw_top_bar(
                     index: selected_mode_index as i32,
                 });
             }
+            if state.interaction_mode.edits_orientation() && ui.available_width() > 120.0 {
+                let hint = if state.audio_player_state.is_playing {
+                    "⏸".to_owned()
+                } else if state.interaction_mode == InteractionMode::HeadPosition
+                    && !state
+                        .floor_state
+                        .rendered_positions
+                        .iter()
+                        .any(|p| p.orientation_degrees.is_some())
+                {
+                    format!(
+                        "{} → {}",
+                        strings.mode_body_orientation, strings.mode_head_position
+                    )
+                } else {
+                    strings.orientation_gesture_hint
+                };
+                ui.add(egui::Label::new(hint).wrap());
+            }
         });
     });
 }
@@ -173,13 +191,15 @@ pub fn mode_label(mode_index: i32) -> &'static str {
         3 => "Rotate around dancer",
         4 => "Scale",
         5 => "Line of sight",
+        6 => "Body orientation",
+        7 => "Head position",
         _ => "Mode",
     }
 }
 
 #[must_use]
 pub fn mode_count() -> i32 {
-    6
+    crate::nav_bar::state::MODE_OPTIONS.len() as i32
 }
 
 #[must_use]
@@ -216,21 +236,8 @@ pub const fn top_bar_action_icon_uris() -> [&'static str; 4] {
 #[must_use]
 pub fn translated_mode_labels(
     strings: &crate::nav_bar::translations::NavBarTranslations,
-) -> [&str; 6] {
-    [
-        mode_text(strings, crate::nav_bar::state::InteractionMode::View),
-        mode_text(strings, crate::nav_bar::state::InteractionMode::Move),
-        mode_text(
-            strings,
-            crate::nav_bar::state::InteractionMode::RotateAroundCenter,
-        ),
-        mode_text(
-            strings,
-            crate::nav_bar::state::InteractionMode::RotateAroundDancer,
-        ),
-        mode_text(strings, crate::nav_bar::state::InteractionMode::Scale),
-        mode_text(strings, crate::nav_bar::state::InteractionMode::LineOfSight),
-    ]
+) -> [&str; 8] {
+    crate::nav_bar::ui::mode_option_labels(strings)
 }
 
 fn nav_icon_spec(is_nav_open: bool) -> ui_icons::UiIconSpec {
@@ -269,5 +276,7 @@ fn effective_mode_index(state: &ChoreoMainState) -> i32 {
         InteractionMode::RotateAroundDancer => 3,
         InteractionMode::Scale => 4,
         InteractionMode::LineOfSight => 5,
+        InteractionMode::BodyOrientation => 6,
+        InteractionMode::HeadPosition => 7,
     }
 }

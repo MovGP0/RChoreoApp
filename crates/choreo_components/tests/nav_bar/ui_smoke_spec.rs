@@ -243,6 +243,8 @@ fn nav_bar_exposes_all_mode_options_in_order() {
             "Rotate around dancer",
             "Scale",
             "Line of sight",
+            "Body orientation",
+            "Head position",
         ]
     );
 }

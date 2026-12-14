@@ -122,6 +122,7 @@ pub fn draw(ui: &mut Ui, state: &ScenesState) -> Vec<ScenesAction> {
                     .show(ui, |ui| {
                         ui.set_min_height(ui.available_height());
                         MaterialScrollArea::vertical()
+                            .bounce_on_overscroll()
                             .auto_shrink([false, false])
                             .show(ui, |ui| {
                                 for (index, scene) in state.visible_scenes.iter().enumerate() {

@@ -74,6 +74,62 @@ fn assert_no_errors(errors: Vec<String>) {
 }
 
 #[test]
+fn scrolling_the_figure_drawer_does_not_pan_the_floor_behind_it() {
+    use choreo_components::floor::actions::FloorAction;
+
+    let state = ChoreoMainState {
+        is_nav_open: true,
+        ..ChoreoMainState::default()
+    };
+    let context = egui::Context::default();
+    let palette = material3::styling::material_palette::material_palette(false);
+    let sends_floor_wheel = |x| {
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(800.0, 600.0),
+            )),
+            events: vec![
+                egui::Event::PointerMoved(egui::pos2(x, 200.0)),
+                egui::Event::MouseWheel {
+                    unit: egui::MouseWheelUnit::Point,
+                    phase: egui::TouchPhase::Move,
+                    source: egui::MouseWheelSource::Wheel,
+                    delta: egui::vec2(0.0, 60.0),
+                    modifiers: egui::Modifiers::NONE,
+                },
+            ],
+            ..egui::RawInput::default()
+        };
+        let mut sent = false;
+        let output = context.run_ui(input, |ui| {
+            let actions = material3::styling::material_palette::with_current_material_palette(
+                palette,
+                || crate::main_page::ui::draw(ui, &state),
+            );
+            sent = actions.iter().any(|action| {
+                matches!(
+                    action,
+                    ChoreoMainAction::FloorAction(
+                        FloorAction::PointerWheelChangedWithContext { .. }
+                    )
+                )
+            });
+        });
+        output.drop_without_applying_deltas();
+        sent
+    };
+    // Give egui a layout pass and a paint pass to register the overlapping layers.
+    for _ in 0..2 {
+        let _ = sends_floor_wheel(100.0);
+    }
+    let mut errors = Vec::new();
+    check!(errors, !sends_floor_wheel(100.0));
+    check!(errors, sends_floor_wheel(550.0));
+    assert_no_errors(errors);
+}
+
+#[test]
 fn ui_parity_spec() {
     let suite = rspec::describe("main page component parity", (), |spec| {
         spec.it("draws without panic for default state", |_| {
@@ -91,13 +147,15 @@ fn ui_parity_spec() {
         spec.it("exposes all mode labels", |_| {
             let mut errors = Vec::new();
 
-            check_eq!(errors, mode_count(), 6);
+            check_eq!(errors, mode_count(), 8);
             check_eq!(errors, mode_label(0), "View");
             check_eq!(errors, mode_label(1), "Move");
             check_eq!(errors, mode_label(2), "Rotate around center");
             check_eq!(errors, mode_label(3), "Rotate around dancer");
             check_eq!(errors, mode_label(4), "Scale");
             check_eq!(errors, mode_label(5), "Line of sight");
+            check_eq!(errors, mode_label(6), "Body orientation");
+            check_eq!(errors, mode_label(7), "Head position");
 
             assert_no_errors(errors);
         });
@@ -198,6 +256,8 @@ fn ui_parity_spec() {
                     "Rotate around dancer",
                     "Scale",
                     "Line of sight",
+                    "Body orientation",
+                    "Head position",
                 ]
             );
 

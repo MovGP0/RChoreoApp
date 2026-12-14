@@ -9,6 +9,7 @@ use crate::models::role::RoleModel;
 pub struct PositionModel {
     pub dancer: Option<Rc<DancerModel>>,
     pub orientation: Option<f64>,
+    pub head_angle: Option<f64>,
     pub x: f64,
     pub y: f64,
     pub curve1_x: Option<f64>,
@@ -40,6 +41,7 @@ impl PositionModel {
         Self {
             dancer: crate::mapping::clone_dancer(source.dancer.as_ref(), dancer_map, role_map),
             orientation: source.orientation,
+            head_angle: source.head_angle,
             x: source.x,
             y: source.y,
             curve1_x: source.curve1_x,

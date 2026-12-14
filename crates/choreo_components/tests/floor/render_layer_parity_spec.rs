@@ -378,6 +378,8 @@ fn legend_panel_height_fits_scene_derived_rows() {
         show_legend: true,
         source_positions: (1..=20)
             .map(|index| SceneRenderPosition {
+                orientation_degrees: None,
+                head_angle_degrees: None,
                 dancer_key: Some(format!("id:{index}")),
                 dancer_name: format!("Dancer {index}"),
                 shortcut: index.to_string(),
@@ -425,6 +427,8 @@ fn side_position_labels_scale_with_floor_transform() {
         positions_at_side: true,
         source_positions: vec![
             SceneRenderPosition {
+                orientation_degrees: None,
+                head_angle_degrees: None,
                 dancer_key: Some("id:1".to_string()),
                 dancer_name: "Lead".to_string(),
                 shortcut: "L".to_string(),
@@ -440,6 +444,8 @@ fn side_position_labels_scale_with_floor_transform() {
                 has_dancer: true,
             },
             SceneRenderPosition {
+                orientation_degrees: None,
+                head_angle_degrees: None,
                 dancer_key: Some("id:2".to_string()),
                 dancer_name: "Follow".to_string(),
                 shortcut: "F".to_string(),
@@ -623,6 +629,8 @@ fn resize_overlay_state(svg_path: &str) -> FloorState {
         svg_path: Some(svg_path.to_string()),
         source_positions: vec![
             SceneRenderPosition {
+                orientation_degrees: None,
+                head_angle_degrees: None,
                 dancer_key: Some("id:1".to_string()),
                 dancer_name: "Lead".to_string(),
                 shortcut: "L".to_string(),
@@ -638,6 +646,8 @@ fn resize_overlay_state(svg_path: &str) -> FloorState {
                 has_dancer: true,
             },
             SceneRenderPosition {
+                orientation_degrees: None,
+                head_angle_degrees: None,
                 dancer_key: Some("id:2".to_string()),
                 dancer_name: "Follow".to_string(),
                 shortcut: "F".to_string(),
@@ -675,6 +685,8 @@ fn header_overlay_sits_above_top_side_position_labels() {
         positions_at_side: true,
         source_positions: vec![
             SceneRenderPosition {
+                orientation_degrees: None,
+                head_angle_degrees: None,
                 dancer_key: Some("id:1".to_string()),
                 dancer_name: "Lead".to_string(),
                 shortcut: "L".to_string(),
@@ -690,6 +702,8 @@ fn header_overlay_sits_above_top_side_position_labels() {
                 has_dancer: true,
             },
             SceneRenderPosition {
+                orientation_degrees: None,
+                head_angle_degrees: None,
                 dancer_key: Some("id:2".to_string()),
                 dancer_name: "Follow".to_string(),
                 shortcut: "F".to_string(),
@@ -737,6 +751,8 @@ fn draw_floor_projects_scene_render_positions_into_labels_legend_and_paths() {
         show_legend: true,
         source_positions: vec![
             SceneRenderPosition {
+                orientation_degrees: None,
+                head_angle_degrees: None,
                 dancer_key: Some("id:1".to_string()),
                 dancer_name: "Lead".to_string(),
                 shortcut: "L".to_string(),
@@ -752,6 +768,8 @@ fn draw_floor_projects_scene_render_positions_into_labels_legend_and_paths() {
                 has_dancer: true,
             },
             SceneRenderPosition {
+                orientation_degrees: None,
+                head_angle_degrees: None,
                 dancer_key: Some("id:2".to_string()),
                 dancer_name: "Follow".to_string(),
                 shortcut: "F".to_string(),
@@ -769,6 +787,8 @@ fn draw_floor_projects_scene_render_positions_into_labels_legend_and_paths() {
         ],
         previous_source_positions: vec![
             SceneRenderPosition {
+                orientation_degrees: None,
+                head_angle_degrees: None,
                 dancer_key: Some("id:1".to_string()),
                 dancer_name: "Lead".to_string(),
                 shortcut: "L".to_string(),
@@ -784,6 +804,8 @@ fn draw_floor_projects_scene_render_positions_into_labels_legend_and_paths() {
                 has_dancer: true,
             },
             SceneRenderPosition {
+                orientation_degrees: None,
+                head_angle_degrees: None,
                 dancer_key: Some("id:2".to_string()),
                 dancer_name: "Follow".to_string(),
                 shortcut: "F".to_string(),
@@ -801,6 +823,8 @@ fn draw_floor_projects_scene_render_positions_into_labels_legend_and_paths() {
         ],
         next_source_positions: vec![
             SceneRenderPosition {
+                orientation_degrees: None,
+                head_angle_degrees: None,
                 dancer_key: Some("id:1".to_string()),
                 dancer_name: "Lead".to_string(),
                 shortcut: "L".to_string(),
@@ -816,6 +840,8 @@ fn draw_floor_projects_scene_render_positions_into_labels_legend_and_paths() {
                 has_dancer: true,
             },
             SceneRenderPosition {
+                orientation_degrees: None,
+                head_angle_degrees: None,
                 dancer_key: Some("id:2".to_string()),
                 dancer_name: "Follow".to_string(),
                 shortcut: "F".to_string(),
@@ -894,6 +920,8 @@ fn draw_floor_renders_dancer_fills_and_contrast_text_colors() {
     let mut state = FloorState {
         source_positions: vec![
             SceneRenderPosition {
+                orientation_degrees: None,
+                head_angle_degrees: None,
                 dancer_key: Some("light".to_string()),
                 dancer_name: "Light".to_string(),
                 shortcut: "L".to_string(),
@@ -909,6 +937,8 @@ fn draw_floor_renders_dancer_fills_and_contrast_text_colors() {
                 has_dancer: true,
             },
             SceneRenderPosition {
+                orientation_degrees: None,
+                head_angle_degrees: None,
                 dancer_key: Some("dark".to_string()),
                 dancer_name: "Dark".to_string(),
                 shortcut: "D".to_string(),
@@ -924,6 +954,8 @@ fn draw_floor_renders_dancer_fills_and_contrast_text_colors() {
                 has_dancer: true,
             },
             SceneRenderPosition {
+                orientation_degrees: None,
+                head_angle_degrees: None,
                 dancer_key: Some("transparent".to_string()),
                 dancer_name: "Transparent".to_string(),
                 shortcut: "T".to_string(),

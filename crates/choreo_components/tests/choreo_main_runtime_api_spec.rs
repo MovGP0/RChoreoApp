@@ -235,6 +235,329 @@ fn startup_keeps_the_audio_panel_and_timestamps_for_an_external_file() {
 }
 
 #[test]
+fn touch_drag_and_double_tap_edit_only_the_active_dancer_angle() {
+    use egui::Event;
+    use egui::pos2;
+
+    let file = create_temp_file("choreo");
+    fs::write(
+        file.path(),
+        r#"{
+        "Settings": {}, "Floor": {"SizeFront": 4, "SizeBack": 4, "SizeLeft": 4, "SizeRight": 4},
+        "Roles": [{"$id":"1"}],
+        "Dancers": [
+            {"$id":"2","Role":{"$ref":"1"},"Shortcut":"1"},
+            {"$id":"3","Role":{"$ref":"1"},"Shortcut":"1"}],
+        "Scenes": [
+            {"Name":"Start","Timestamp":"0","Positions":[
+                {"Dancer":{"$ref":"2"},"X":0,"Y":0},
+                {"Dancer":{"$ref":"3"},"X":2,"Y":0,"O":45}]},
+            {"Name":"Next","Timestamp":"2","Positions":[
+                {"Dancer":{"$ref":"3"},"X":1,"Y":0,"O":30},
+                {"Dancer":{"$ref":"2"},"X":0,"Y":1,"O":180}]}]
+    }"#,
+    )
+    .expect("write orientation fixture");
+    let runtime = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies::default());
+    runtime.route_external_file_path(&file.path().to_string_lossy());
+    let context = egui::Context::default();
+    let palette = material3::styling::material_palette::material_palette(false);
+    let frame = |events| {
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(800.0, 600.0),
+            )),
+            events,
+            ..egui::RawInput::default()
+        };
+        let mut actions = Vec::new();
+        let output = context.run_ui(input, |ui| {
+            actions = material3::styling::material_palette::with_current_material_palette(
+                palette,
+                || choreo_components::main_page::ui::draw(ui, &runtime.state().borrow()),
+            );
+        });
+        output.drop_without_applying_deltas();
+        for action in actions {
+            runtime.dispatch(action);
+        }
+    };
+    let settle = || {
+        for _ in 0..4 {
+            frame(Vec::new());
+        }
+    };
+    let swipe = |start: egui::Pos2, delta: egui::Vec2| {
+        let button = |pos, pressed| Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let touch = |pos, phase| Event::Touch {
+            device_id: egui::TouchDeviceId(1),
+            id: egui::TouchId(1),
+            phase,
+            pos,
+            force: None,
+        };
+        frame(vec![
+            touch(start, egui::TouchPhase::Start),
+            Event::PointerMoved(start),
+            button(start, true),
+        ]);
+        let end = start + delta;
+        if delta != egui::Vec2::ZERO {
+            for step in 1..=8 {
+                let pos = start + delta * (step as f32 / 8.0);
+                frame(vec![
+                    touch(pos, egui::TouchPhase::Move),
+                    Event::PointerMoved(pos),
+                ]);
+            }
+        }
+        frame(vec![
+            touch(end, egui::TouchPhase::End),
+            button(end, false),
+            Event::PointerGone,
+        ]);
+    };
+    settle();
+    let open_modes = || {
+        swipe(pos2(460.0, 42.0), egui::Vec2::ZERO);
+        settle();
+        assert!(
+            egui::Popup::is_id_open(
+                &context,
+                egui::Id::unique("main_page_mode_dropdown").with("popup")
+            ),
+            "a finger tap should open the edit modes"
+        );
+    };
+    open_modes();
+    swipe(pos2(460.0, 350.0), egui::vec2(0.0, -180.0));
+    for _ in 0..60 {
+        frame(Vec::new());
+    }
+    swipe(pos2(460.0, 324.0), egui::Vec2::ZERO);
+    settle();
+    assert_eq!(
+        runtime.state().borrow().selected_mode_index,
+        6,
+        "select body by touch"
+    );
+    let point = runtime.state().borrow().floor_state.rendered_positions[0].point;
+    let start = pos2(point.x as f32 + 4.0, point.y as f32 + 88.0);
+    let gesture = |delta: egui::Vec2| swipe(start, delta);
+    let angles = || {
+        let state = runtime.state();
+        let state = state.borrow();
+        let p = &state.scene_models[0].positions[0];
+        (p.orientation, p.head_angle)
+    };
+    let mut errors = Vec::new();
+    gesture(egui::vec2(-80.0, 0.0));
+    check_eq!(errors, angles(), (Some(90.0), None::<f64>));
+    open_modes();
+    swipe(pos2(460.0, 378.0), egui::Vec2::ZERO);
+    settle();
+    assert_eq!(
+        runtime.state().borrow().selected_mode_index,
+        7,
+        "select head by touch"
+    );
+    // Chest faces screen left. Aim behind either shoulder.
+    gesture(egui::vec2(60.0, 60.0));
+    check_eq!(errors, angles(), (Some(90.0), Some(-90.0)));
+    gesture(egui::vec2(60.0, -60.0));
+    check_eq!(errors, angles(), (Some(90.0), Some(90.0)));
+    gesture(egui::vec2(-60.0, 60.0));
+    check_eq!(errors, angles(), (Some(90.0), Some(-45.0)));
+    runtime.dispatch(ChoreoMainAction::RequestSaveChoreo);
+    let saved = import(&fs::read_to_string(file.path()).expect("read saved file"))
+        .expect("parse saved file");
+    let model = ChoreographyModelMapper.map_to_model(&saved);
+    check_eq!(errors, model.scenes[0].positions[0].head_angle, Some(-45.0));
+    check_eq!(errors, model.scenes[0].positions[1].orientation, Some(45.0));
+    check_eq!(errors, model.scenes[1].positions[0].orientation, Some(30.0));
+    check_eq!(
+        errors,
+        runtime.state().borrow().floor_state.rendered_positions[0].point,
+        point
+    );
+    let tap = || gesture(egui::Vec2::ZERO);
+    tap();
+    check_eq!(errors, angles(), (Some(90.0), Some(-45.0)));
+    tap();
+    check_eq!(errors, angles(), (Some(90.0), None::<f64>));
+    gesture(egui::vec2(-80.0, 0.0));
+    check_eq!(errors, angles(), (Some(90.0), Some(0.0)));
+    open_modes();
+    swipe(pos2(460.0, 324.0), egui::Vec2::ZERO);
+    settle();
+    tap();
+    tap();
+    check_eq!(errors, angles(), (None::<f64>, Some(0.0)));
+    assert_no_errors(errors);
+}
+
+#[test]
+fn formation_head_turns_are_limited_before_interpolation() {
+    let runtime = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies::default());
+    let contents = r#"{
+        "Settings": {}, "Floor": {},
+        "Roles": [{"$id":"1"}],
+        "Dancers": [{"$id":"2","Role":{"$ref":"1"},"Shortcut":"1"}],
+        "Scenes": [
+            {"Name":"Left","Timestamp":"0","Positions":[
+                {"Dancer":{"$ref":"2"},"X":0,"Y":0,"O":225,"HeadAngle":-120}]},
+            {"Name":"Right","Timestamp":"2","Positions":[
+                {"Dancer":{"$ref":"2"},"X":0,"Y":0,"O":225,"HeadAngle":150}]}]
+    }"#;
+    runtime.dispatch(ChoreoMainAction::RequestOpenChoreo(OpenChoreoRequested {
+        file_path: None,
+        file_name: Some("head-turns.choreo".to_owned()),
+        contents: contents.to_owned(),
+    }));
+    for (seconds, expected) in [(0.0, -90.0), (0.5, -45.0), (1.0, 0.0), (2.0, 90.0)] {
+        runtime.dispatch(ChoreoMainAction::UpdateAudioPosition { seconds });
+        let state = runtime.state();
+        let state = state.borrow();
+        let dancer = &state.floor_state.rendered_positions[0];
+        assert_eq!(dancer.orientation_degrees, Some(225.0));
+        assert_eq!(dancer.head_angle_degrees, Some(expected), "at {seconds}s");
+    }
+    let state = runtime.state();
+    let state = state.borrow();
+    let scenes = &state.choreography_settings_state.choreography.scenes;
+    assert_eq!(scenes[0].positions[0].head_angle, Some(-120.0));
+    assert_eq!(scenes[1].positions[0].head_angle, Some(150.0));
+}
+
+#[test]
+fn imported_facings_rotate_independently_of_travel_and_keep_labels_upright() {
+    use choreo_components::floor::state::FloorLayer;
+    use egui::Shape;
+
+    let runtime = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies::default());
+    let contents = r#"{
+        "Settings": {}, "Floor": {"SizeFront": 5, "SizeBack": 5, "SizeLeft": 5, "SizeRight": 5},
+        "Roles": [{"$id": "1"}],
+        "Dancers": [
+            {"$id": "2", "Role": {"$ref": "1"}, "Shortcut": "7"},
+            {"$id": "3", "Role": {"$ref": "1"}, "Shortcut": "7"},
+            {"$id": "4", "Role": {"$ref": "1"}, "Shortcut": "8"}
+        ],
+        "Scenes": [
+            {"Name": "Start", "Timestamp": "0", "Positions": [
+                {"Dancer": {"$ref": "2"}, "X": -3, "Y": 0, "O": 315, "HeadAngle": 0},
+                {"Dancer": {"$ref": "3"}, "X": 0, "Y": 0, "O": 90, "HeadAngle": -90},
+                {"Dancer": {"$ref": "4"}, "X": 3, "Y": 0}
+            ]},
+            {"Name": "End", "Timestamp": "2", "Positions": [
+                {"Dancer": {"$ref": "3"}, "X": 0, "Y": 0, "O": 90, "HeadAngle": 90},
+                {"Dancer": {"$ref": "2"}, "X": -2, "Y": 0, "O": 45, "HeadAngle": 0},
+                {"Dancer": {"$ref": "4"}, "X": 3, "Y": 0, "O": 180}
+            ]}
+        ]
+    }"#;
+    runtime.dispatch(ChoreoMainAction::RequestOpenChoreo(OpenChoreoRequested {
+        file_path: None,
+        file_name: Some("facings.choreo".to_string()),
+        contents: contents.to_string(),
+    }));
+    let context = egui::Context::default();
+    let draw_at = |seconds| {
+        runtime.dispatch(ChoreoMainAction::UpdateAudioPosition { seconds });
+        let mut floor = runtime.state().borrow().floor_state.clone();
+        floor.layer_order = vec![FloorLayer::PositionCircles, FloorLayer::PositionNumbers];
+        let mut output = context.run_ui(egui::RawInput::default(), |ui| {
+            let _ = choreo_components::floor::ui::draw(ui, &floor);
+        });
+        output.textures_delta.clear();
+        let mut bodies = Vec::new();
+        let mut fronts = Vec::new();
+        let mut labels = Vec::new();
+        let mut circles = Vec::new();
+        for clipped in output.shapes {
+            match clipped.shape {
+                Shape::Path(path) if path.points.len() == 3 => {
+                    fronts.push(egui::Rect::from_points(&path.points).center())
+                }
+                Shape::Path(path) if path.closed => {
+                    bodies.push(egui::Rect::from_points(&path.points))
+                }
+                Shape::Circle(circle) if circle.fill != egui::Color32::TRANSPARENT => {
+                    circles.push(circle)
+                }
+                Shape::Text(text) => labels.push(text.angle),
+                _ => {}
+            }
+        }
+        (bodies, fronts, labels, circles)
+    };
+
+    let mut errors = Vec::new();
+    let (bodies, fronts, labels, circles) = draw_at(1.0);
+    check_eq!(errors, circles.len(), 3);
+    if let ([head, other_head, unknown], [body, other_body]) =
+        (circles.as_slice(), bodies.as_slice())
+    {
+        check!(errors, head.radius < unknown.radius);
+        check!(errors, head.center.y > body.center().y);
+        check!(errors, other_head.center.x < other_body.center().x);
+    }
+    check_eq!(errors, labels, vec![0.0; 3]);
+    check_eq!(errors, bodies.len(), 2);
+    check_eq!(errors, fronts.len(), 2);
+    if let ([first, second], [front, side]) = (bodies.as_slice(), fronts.as_slice()) {
+        check!(errors, first.width() > first.height());
+        check!(errors, second.height() > second.width());
+        check!(
+            errors,
+            front.y > first.center().y && (front.x - first.center().x).abs() < 0.01
+        );
+        check!(
+            errors,
+            side.x < second.center().x && (side.y - second.center().y).abs() < 0.01
+        );
+    }
+    let (_, start_noses, _, start_heads) = draw_at(0.0);
+    let (end_bodies, end_noses, _, end_heads) = draw_at(2.0);
+    check_eq!(errors, end_bodies.len(), 3);
+    check_eq!(errors, end_heads.len(), 3);
+    // The third dancer now has a body angle but no head turn.
+    check_eq!(errors, end_noses.len(), 2);
+    // The second dancer keeps facing 90° while looking left, center, then right.
+    if let (Some(nose), Some(head)) = (start_noses.get(1), start_heads.get(1)) {
+        check!(
+            errors,
+            nose.y > head.center.y && (nose.x - head.center.x).abs() < 0.01
+        );
+    }
+    if let (Some(nose), Some(head)) = (end_noses.get(1), end_heads.get(1)) {
+        check!(
+            errors,
+            nose.y < head.center.y && (nose.x - head.center.x).abs() < 0.01
+        );
+    }
+
+    let state = runtime.state();
+    let state = state.borrow();
+    let saved = export(
+        &ChoreographyModelMapper.map_to_json(&state.choreography_settings_state.choreography),
+    )
+    .expect("serialize head turns");
+    let json: serde_json::Value = serde_json::from_str(&saved).expect("valid choreography");
+    let positions = &json["Scenes"][0]["Positions"];
+    check_eq!(errors, positions[0]["HeadAngle"].as_f64(), Some(0.0));
+    check_eq!(errors, positions[1]["HeadAngle"].as_f64(), Some(-90.0));
+    check!(errors, positions[2].get("HeadAngle").is_none());
+    assert_no_errors(errors);
+}
+
+#[test]
 fn playback_follows_imported_clock_timestamps_through_a_hold_and_spline() {
     let runtime = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies::default());
     let contents = r#"{

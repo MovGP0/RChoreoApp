@@ -76,6 +76,21 @@ fn nav_bar_mode_translations_preserve_slint_mapping_intent() {
         mode_text(&strings, InteractionMode::LineOfSight),
         "Line of sight"
     );
+    check_eq!(
+        errors,
+        mode_text(&strings, InteractionMode::BodyOrientation),
+        "Body orientation"
+    );
+    check_eq!(
+        errors,
+        mode_text(&strings, InteractionMode::HeadPosition),
+        "Head position"
+    );
+    check_eq!(
+        errors,
+        strings.orientation_gesture_hint,
+        "Drag to aim · Double-tap to clear"
+    );
 
     assert_no_errors(errors);
 }

@@ -43,6 +43,8 @@ pub fn mode_label(mode: InteractionMode) -> &'static str {
         InteractionMode::RotateAroundDancer => "ModeRotateAroundDancer",
         InteractionMode::Scale => "ModeScale",
         InteractionMode::LineOfSight => "ModeLineOfSight",
+        InteractionMode::BodyOrientation => "ModeBodyOrientation",
+        InteractionMode::HeadPosition => "ModeHeadPosition",
     }
 }
 
@@ -73,15 +75,8 @@ pub const fn top_bar_action_count() -> usize {
 }
 
 #[must_use]
-pub fn mode_option_labels(strings: &super::translations::NavBarTranslations) -> [&str; 6] {
-    [
-        mode_text(strings, InteractionMode::View),
-        mode_text(strings, InteractionMode::Move),
-        mode_text(strings, InteractionMode::RotateAroundCenter),
-        mode_text(strings, InteractionMode::RotateAroundDancer),
-        mode_text(strings, InteractionMode::Scale),
-        mode_text(strings, InteractionMode::LineOfSight),
-    ]
+pub fn mode_option_labels(strings: &super::translations::NavBarTranslations) -> [&str; 8] {
+    super::state::MODE_OPTIONS.map(|mode| mode_text(strings, mode))
 }
 
 #[must_use]

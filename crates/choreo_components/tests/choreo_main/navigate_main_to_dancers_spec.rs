@@ -153,6 +153,7 @@ fn state_with_loaded_choreography() -> ChoreoMainState {
             PositionModel {
                 dancer: Some(lead.clone()),
                 orientation: None,
+                head_angle: None,
                 x: 0.0,
                 y: 0.0,
                 curve1_x: None,
@@ -167,6 +168,7 @@ fn state_with_loaded_choreography() -> ChoreoMainState {
             PositionModel {
                 dancer: Some(follow.clone()),
                 orientation: None,
+                head_angle: None,
                 x: 1.0,
                 y: 0.0,
                 curve1_x: None,

@@ -83,6 +83,7 @@ fn load_choreography_projects_floor_renderer_state_from_scene_models() {
             PositionModel {
                 dancer: Some(lead.clone()),
                 orientation: None,
+                head_angle: None,
                 x: -1.0,
                 y: 1.0,
                 curve1_x: None,
@@ -97,6 +98,7 @@ fn load_choreography_projects_floor_renderer_state_from_scene_models() {
             PositionModel {
                 dancer: Some(follow.clone()),
                 orientation: None,
+                head_angle: None,
                 x: 1.0,
                 y: -1.0,
                 curve1_x: None,
@@ -124,6 +126,7 @@ fn load_choreography_projects_floor_renderer_state_from_scene_models() {
             PositionModel {
                 dancer: Some(lead),
                 orientation: None,
+                head_angle: None,
                 x: 1.0,
                 y: 2.0,
                 curve1_x: Some(0.0),
@@ -138,6 +141,7 @@ fn load_choreography_projects_floor_renderer_state_from_scene_models() {
             PositionModel {
                 dancer: Some(follow),
                 orientation: None,
+                head_angle: None,
                 x: 2.0,
                 y: 0.0,
                 curve1_x: None,

@@ -191,6 +191,8 @@ impl FloorPosition {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct SceneRenderPosition {
+    pub orientation_degrees: Option<f64>,
+    pub head_angle_degrees: Option<f64>,
     pub dancer_key: Option<String>,
     pub dancer_name: String,
     pub shortcut: String,
@@ -208,6 +210,8 @@ pub struct SceneRenderPosition {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RenderedFloorPosition {
+    pub orientation_degrees: Option<f64>,
+    pub head_angle_degrees: Option<f64>,
     pub point: Point,
     pub fill_color: [u8; 4],
     pub border_color: [u8; 4],

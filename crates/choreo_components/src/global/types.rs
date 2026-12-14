@@ -30,6 +30,8 @@ pub enum InteractionMode {
     RotateAroundDancer,
     Scale,
     LineOfSight,
+    BodyOrientation,
+    HeadPosition,
 }
 
 #[derive(Debug, Default)]

@@ -395,6 +395,7 @@ fn map_position_to_model(
     PositionModel {
         dancer,
         orientation: source.orientation,
+        head_angle: source.head_angle,
         x: source.x,
         y: source.y,
         curve1_x: source.curve1_x,
@@ -441,6 +442,7 @@ fn map_position_from_model(
     Position {
         dancer,
         orientation: source.orientation,
+        head_angle: source.head_angle,
         x: source.x,
         y: source.y,
         curve1_x: source.curve1_x,

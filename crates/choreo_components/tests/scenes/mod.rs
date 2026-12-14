@@ -92,6 +92,7 @@ pub fn build_position(x: f64, y: f64) -> PositionModel {
     PositionModel {
         dancer: None,
         orientation: None,
+        head_angle: None,
         x,
         y,
         curve1_x: None,

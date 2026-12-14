@@ -121,6 +121,21 @@ This document defines all synchronization scenarios for the current/selected tim
 - When a file opens before the first frame, initialization keeps the loaded music controls visible and preserves the imported timestamps.
 - Covered by `startup_keeps_the_audio_panel_and_timestamps_for_an_external_file`.
 
+### 15. Dancer orientation during playback and seeking
+- A position's optional `O` is the direction of the dancer's chest in degrees. Zero faces the audience at the bottom of the floor. Positive angles turn clockwise on screen.
+- The long axis of the ellipse follows the shoulders. A round head sits slightly towards the chest and the number stays upright. A single circle indicates unknown body orientation.
+- The optional `HeadAngle` is the signed head turn in degrees relative to the chest. Negative turns look to the dancer's left, positive turns to their right. A nose shows the gaze at `O + HeadAngle`. Explicit zero means straight ahead. Without a recorded head angle the head has no nose. Without `O` there is no absolute facing to draw.
+- Formation head turns stop at 90° to either side of the sternum. Limit both cues before interpolating, including when seeking. Preserve the original file values until the dancer is edited. Covered by `formation_head_turns_are_limited_before_interpolation`.
+- Two known head turns interpolate through the signed range independently of the body, so a turn from −90° to +90° passes through center. The same timing and missing-cue rules apply as for the body.
+- Match dancers by identity, even when partners share a number. Between two known angles, turn along the shortest arc using the same progress as the position. Hold a known angle until a missing cue, and introduce a newly known angle at its cue.
+- Covered by `imported_facings_rotate_independently_of_travel_and_keep_labels_upright`.
+
+### 16. Editing the selected scene on the floor
+- In Body orientation or Head position mode, pause playback and drag from a dancer in the direction the chest or nose should point. The floor shows the selected scene's stored positions for editing. A head turn requires a known body orientation.
+- Double-tap the same dancer to clear just the active angle. Clearing the body hides the head without erasing its relative turn.
+- Dragging a dancer in these modes keeps their coordinates and the viewport fixed. Saving and reopening preserves the edited angles.
+- Covered by `touch_drag_and_double_tap_edit_only_the_active_dancer_angle`.
+
 ## Floor Update Requirements
 - Floor redraw must happen on:
 - Scene selection change.

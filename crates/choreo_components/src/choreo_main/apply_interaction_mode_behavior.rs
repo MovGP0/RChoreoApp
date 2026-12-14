@@ -90,7 +90,10 @@ impl ApplyInteractionModeBehavior {
                 state_machine.try_apply(&ScalePositionsStartedTrigger);
                 state_machine.try_apply(&ScalePositionsSelectionCompletedTrigger);
             }
-            InteractionMode::View | InteractionMode::LineOfSight => {
+            InteractionMode::View
+            | InteractionMode::LineOfSight
+            | InteractionMode::BodyOrientation
+            | InteractionMode::HeadPosition => {
                 state_machine.try_apply(&MovePositionsCompletedTrigger);
                 state_machine.try_apply(&RotateAroundCenterCompletedTrigger);
                 state_machine.try_apply(&ScalePositionsCompletedTrigger);

@@ -66,7 +66,15 @@ pub fn reduce_with_behaviors(state: &mut ChoreoMainState, action: ChoreoMainActi
             state.selected_mode_index = index;
             if let Some(mode) = interaction_mode_from_index(index) {
                 state.interaction_mode = mode;
+                refresh_floor_projection(state);
             }
+        }
+        ChoreoMainAction::SetDancerAngle {
+            scene_index,
+            position_index,
+            degrees,
+        } => {
+            set_dancer_angle(state, scene_index, position_index, degrees);
         }
         ChoreoMainAction::ResetFloorViewport => {
             crate::floor::reducer::reduce(
@@ -134,6 +142,7 @@ pub fn reduce_with_behaviors(state: &mut ChoreoMainState, action: ChoreoMainActi
             state.selected_mode_index = interaction_mode_index(mode);
             state.selected_positions_count = selected_positions_count;
             state.interaction_state_machine = map_interaction_state(mode, selected_positions_count);
+            refresh_floor_projection(state);
         }
         ChoreoMainAction::SetScenes { scenes } => {
             state.scenes = scenes;
@@ -178,6 +187,7 @@ pub fn reduce_with_behaviors(state: &mut ChoreoMainState, action: ChoreoMainActi
             crate::floor::reducer::reduce(&mut state.floor_state, action);
         }
         ChoreoMainAction::AudioPlayerAction(action) => {
+            let was_playing = state.audio_player_state.is_playing;
             let seek_position = match &action {
                 AudioPlayerAction::SeekToPosition { position }
                 | AudioPlayerAction::PositionDragCompleted { position } => Some(*position),
@@ -189,6 +199,10 @@ pub fn reduce_with_behaviors(state: &mut ChoreoMainState, action: ChoreoMainActi
 
             if let Some(position) = seek_position {
                 sync_audio_position_internal(state, position);
+            } else if state.interaction_mode.edits_orientation()
+                && was_playing != state.audio_player_state.is_playing
+            {
+                refresh_floor_projection(state);
             }
 
             for effect in effects {
@@ -240,6 +254,8 @@ pub(crate) fn interaction_mode_from_index(index: i32) -> Option<InteractionMode>
         3 => Some(InteractionMode::RotateAroundDancer),
         4 => Some(InteractionMode::Scale),
         5 => Some(InteractionMode::LineOfSight),
+        6 => Some(InteractionMode::BodyOrientation),
+        7 => Some(InteractionMode::HeadPosition),
         _ => None,
     }
 }
@@ -252,6 +268,8 @@ fn interaction_mode_index(mode: InteractionMode) -> i32 {
         InteractionMode::RotateAroundDancer => 3,
         InteractionMode::Scale => 4,
         InteractionMode::LineOfSight => 5,
+        InteractionMode::BodyOrientation => 6,
+        InteractionMode::HeadPosition => 7,
     }
 }
 
@@ -263,6 +281,8 @@ pub(crate) fn map_global_interaction_mode(mode: InteractionMode) -> crate::globa
         InteractionMode::RotateAroundDancer => crate::global::InteractionMode::RotateAroundDancer,
         InteractionMode::Scale => crate::global::InteractionMode::Scale,
         InteractionMode::LineOfSight => crate::global::InteractionMode::LineOfSight,
+        InteractionMode::BodyOrientation => crate::global::InteractionMode::BodyOrientation,
+        InteractionMode::HeadPosition => crate::global::InteractionMode::HeadPosition,
     }
 }
 
@@ -288,7 +308,10 @@ fn map_interaction_state(
             InteractionStateMachineState::ScalePositions
         }
         InteractionMode::Scale => InteractionStateMachineState::ScalePositionsSelection,
-        InteractionMode::View | InteractionMode::LineOfSight => InteractionStateMachineState::Idle,
+        InteractionMode::View
+        | InteractionMode::LineOfSight
+        | InteractionMode::BodyOrientation
+        | InteractionMode::HeadPosition => InteractionStateMachineState::Idle,
     }
 }
 
@@ -534,6 +557,52 @@ fn sync_main_state_from_dancers(state: &mut ChoreoMainState) {
     sync_dancers_projection(state);
 }
 
+/// Formation head turns are relative to the sternum, regardless of floor facing.
+pub(crate) fn limit_head_turn(degrees: f64) -> f64 {
+    degrees.clamp(-90.0, 90.0)
+}
+
+fn set_dancer_angle(
+    state: &mut ChoreoMainState,
+    scene_index: usize,
+    position_index: usize,
+    degrees: Option<f64>,
+) {
+    if state.audio_player_state.is_playing
+        || state.selected_scene_index != Some(scene_index)
+        || degrees.is_some_and(|angle| !angle.is_finite())
+    {
+        return;
+    }
+    let Some(scene) = state
+        .choreography_settings_state
+        .choreography
+        .scenes
+        .get_mut(scene_index)
+    else {
+        return;
+    };
+    let Some(position) = scene.positions.get_mut(position_index) else {
+        return;
+    };
+    if position.dancer.is_none() {
+        return;
+    }
+    match state.interaction_mode {
+        InteractionMode::BodyOrientation => {
+            position.orientation = degrees.map(|angle| angle.rem_euclid(360.0))
+        }
+        InteractionMode::HeadPosition if degrees.is_none() || position.orientation.is_some() => {
+            position.head_angle = degrees.map(limit_head_turn);
+        }
+        _ => return,
+    }
+    if let Some(model) = state.scene_models.get_mut(scene_index) {
+        model.clone_from(scene);
+    }
+    refresh_floor_projection(state);
+}
+
 pub(crate) fn refresh_floor_projection(state: &mut ChoreoMainState) {
     let choreography = &state.choreography_settings_state.choreography;
     state.floor_state.floor_front = state.choreography_settings_state.floor_front;
@@ -553,11 +622,17 @@ pub(crate) fn refresh_floor_projection(state: &mut ChoreoMainState) {
     state.floor_state.dancer_size = choreography.settings.dancer_size.max(1.0);
     state.floor_state.svg_path = state.svg_file_path.clone();
 
-    let (previous_scene, current_scene, next_scene) = adjacent_scenes_for_audio_or_selected(
-        &state.scene_models,
-        state.selected_scene_index,
-        state.audio_position_seconds,
-    );
+    let editing =
+        state.interaction_mode.edits_orientation() && !state.audio_player_state.is_playing;
+    let (previous_scene, current_scene, next_scene) = if editing {
+        selected_scene_context(&state.scene_models, state.selected_scene_index)
+    } else {
+        adjacent_scenes_for_audio_or_selected(
+            &state.scene_models,
+            state.selected_scene_index,
+            state.audio_position_seconds,
+        )
+    };
 
     state.floor_state.scene_name = current_scene
         .map(|scene| scene.name.clone())
@@ -580,8 +655,16 @@ pub(crate) fn refresh_floor_projection(state: &mut ChoreoMainState) {
             y: position.y,
         })
         .collect();
-    state.floor_state.interpolated_positions =
-        build_interpolated_positions(current_scene, next_scene, state.audio_position_seconds);
+    state.floor_state.interpolated_positions = if editing {
+        Vec::new()
+    } else {
+        build_interpolated_positions(
+            current_scene,
+            next_scene,
+            state.audio_position_seconds,
+            &mut state.floor_state.source_positions,
+        )
+    };
 
     crate::floor::reducer::refresh_render_geometry(&mut state.floor_state);
 }
@@ -616,6 +699,17 @@ fn adjacent_scenes_for_audio_or_selected(
         }
     }
 
+    selected_scene_context(scenes, selected_index)
+}
+
+fn selected_scene_context(
+    scenes: &[SceneModel],
+    selected_index: Option<usize>,
+) -> (
+    Option<&SceneModel>,
+    Option<&SceneModel>,
+    Option<&SceneModel>,
+) {
     let Some(index) = selected_index.filter(|index| *index < scenes.len()) else {
         return (None, None, None);
     };
@@ -754,6 +848,11 @@ fn map_scene_render_positions(scene: &SceneModel) -> Vec<SceneRenderPosition> {
             };
 
             SceneRenderPosition {
+                orientation_degrees: position.orientation.filter(|angle| angle.is_finite()),
+                head_angle_degrees: position
+                    .head_angle
+                    .filter(|angle| angle.is_finite())
+                    .map(limit_head_turn),
                 dancer_key,
                 dancer_name,
                 shortcut,
@@ -776,6 +875,7 @@ fn build_interpolated_positions(
     current_scene: Option<&SceneModel>,
     next_scene: Option<&SceneModel>,
     audio_position_seconds: f64,
+    render_positions: &mut [SceneRenderPosition],
 ) -> Vec<FloorPosition> {
     let Some(current_scene) = current_scene else {
         return Vec::new();
@@ -802,7 +902,8 @@ fn build_interpolated_positions(
     current_scene
         .positions
         .iter()
-        .map(|position| {
+        .zip(render_positions)
+        .map(|(position, rendered)| {
             let Some(dancer) = position.dancer.as_ref() else {
                 return FloorPosition {
                     x: position.x,
@@ -814,6 +915,20 @@ fn build_interpolated_positions(
                     x: position.x,
                     y: position.y,
                 };
+            };
+            rendered.orientation_degrees = interpolate_orientation(
+                rendered.orientation_degrees,
+                next_position.orientation.filter(|angle| angle.is_finite()),
+                progress,
+            );
+            let next_head = next_position
+                .head_angle
+                .filter(|angle| angle.is_finite())
+                .map(limit_head_turn);
+            rendered.head_angle_degrees = match (rendered.head_angle_degrees, next_head) {
+                (_, end) if progress >= 1.0 => end,
+                (Some(start), Some(end)) => Some(lerp(start, end, progress)),
+                (start, _) => start,
             };
             let (x, y) = interpolate_position(position, next_position, progress);
             FloorPosition { x, y }
@@ -853,6 +968,22 @@ fn dancer_key(dancer: &DancerModel) -> Option<String> {
         return Some(format!("name:{}", dancer.name));
     }
     None
+}
+
+fn interpolate_orientation(from: Option<f64>, to: Option<f64>, progress: f64) -> Option<f64> {
+    if progress >= 1.0 {
+        return to;
+    }
+    let (Some(start), Some(end)) = (from, to) else {
+        return from;
+    };
+    let clockwise = (end.rem_euclid(360.0) - start.rem_euclid(360.0)).rem_euclid(360.0);
+    let turn = if clockwise > 180.0 {
+        clockwise - 360.0
+    } else {
+        clockwise
+    };
+    Some((start.rem_euclid(360.0) + turn * progress).rem_euclid(360.0))
 }
 
 fn interpolate_position(

@@ -203,6 +203,8 @@ If you encounter a compile error after a code change you did, keep a note here h
 - `rspec::describe` requires an explicit environment argument (use `()` when none), and the suite type is `rspec::block::Suite<T>` with `Report` imported for `is_success()`.
 - When using `rspec` in tests, set `exit_on_failure(false)` in `ConfigurationBuilder` to avoid aborting the whole test process and to surface failures in `SuiteReport`.
 - Clippy denies range loops used only for indexing; prefer iterators with `enumerate()` and direct `contains()` for sentinel checks.
+- Give `None` an explicit type in `check_eq!` expectations when the macro also formats that value independently.
+- In egui 0.37, use `Id::unique` for global IDs and `IdSalt::new` for local salts. The deprecated `Id::new` fails the workspace warning checks.
 - With egui 0.37, pass the root `Ui` from `eframe::App::ui` into panels. In headless tests use `Context::run_ui` for panels or `run_pass` for context-only code. Call `drop_without_applying_deltas()` on unused output or clear `textures_delta` before inspecting shapes.
 - For egui event/callback flow, route UI events into typed actions and reduce state in one place.
 - Keep egui-material3 theme wiring centralized; avoid duplicating palette logic across widgets.

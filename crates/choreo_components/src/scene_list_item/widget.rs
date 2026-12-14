@@ -96,7 +96,7 @@ pub fn draw(ui: &mut Ui, scene: &SceneItemState, show_timestamps: bool) -> Respo
         CornerRadius::same(material_style_metrics().sizes.size_6 as u8),
         colors.background,
         Stroke::new(colors.border_width, colors.border),
-        egui::StrokeKind::Middle,
+        egui::StrokeKind::Inside,
     );
 
     if scene.is_selected {

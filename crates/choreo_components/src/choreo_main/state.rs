@@ -26,6 +26,15 @@ pub enum InteractionMode {
     RotateAroundDancer,
     Scale,
     LineOfSight,
+    BodyOrientation,
+    HeadPosition,
+}
+
+impl InteractionMode {
+    #[must_use]
+    pub const fn edits_orientation(self) -> bool {
+        matches!(self, Self::BodyOrientation | Self::HeadPosition)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

@@ -37,15 +37,8 @@ fn assert_no_errors(errors: Vec<String>) {
 fn draw_actions(state: &FloorState, raw_input: egui::RawInput) -> Vec<FloorAction> {
     let context = egui::Context::default();
     let mut actions: Vec<FloorAction> = Vec::new();
-    let output = context.run_pass(raw_input, |ctx| {
-        let ui_actions = egui::Area::new(egui::Id::unique("floor-ui-interaction-parity"))
-            .fixed_pos(egui::pos2(0.0, 0.0))
-            .show(ctx, |ui| {
-                ui.set_min_size(egui::vec2(640.0, 480.0));
-                crate::floor::floor_component::ui::draw(ui, state)
-            })
-            .inner;
-        actions.extend(ui_actions);
+    let output = context.run_ui(raw_input, |ui| {
+        actions.extend(crate::floor::floor_component::ui::draw(ui, state));
     });
     output.drop_without_applying_deltas();
     actions

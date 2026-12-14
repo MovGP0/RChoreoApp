@@ -29,6 +29,18 @@ pub use super::tokens::FloorCanvasColorRoles;
 pub use super::tokens::floor_canvas_color_roles;
 
 pub fn draw(ui: &mut Ui, state: &FloorState) -> Vec<FloorAction> {
+    draw_canvas(ui, state, false).0
+}
+
+pub fn dancer_radius(state: &FloorState) -> f32 {
+    super::geometry::clamped_floor_position_radius(state)
+}
+
+pub fn draw_canvas(
+    ui: &mut Ui,
+    state: &FloorState,
+    editing: bool,
+) -> (Vec<FloorAction>, egui::Response) {
     let mut actions: Vec<FloorAction> = Vec::new();
     let available = ui.available_size();
     actions.push(FloorAction::SetLayout {
@@ -37,9 +49,16 @@ pub fn draw(ui: &mut Ui, state: &FloorState) -> Vec<FloorAction> {
     });
     actions.push(FloorAction::DrawFloor);
 
-    let (rect, response) = ui.allocate_exact_size(available, egui::Sense::drag());
+    let sense = if editing {
+        egui::Sense::click_and_drag()
+    } else {
+        egui::Sense::drag()
+    };
+    let (rect, response) = ui.allocate_exact_size(available, sense);
     let painter = ui.painter_at(rect);
-    collect_interactions(ui, rect, response.hovered(), &mut actions);
+    if !editing {
+        collect_interactions(ui, rect, &mut actions);
+    }
 
     let palette = material_palette_for_visuals(ui.visuals());
     let color_roles = floor_canvas_color_roles(palette);
@@ -60,7 +79,7 @@ pub fn draw(ui: &mut Ui, state: &FloorState) -> Vec<FloorAction> {
     legend_item::draw_legend(&painter, rect, state, style, palette);
     placement_hint_item::draw_placement_hint(&painter, rect, state, style, palette);
 
-    actions
+    (actions, response)
 }
 
 fn draw_layer(layer: FloorLayer, state: &FloorState, context: &LayerDrawContext<'_>) {
@@ -137,7 +156,8 @@ struct LayerDrawContext<'a> {
     color_roles: FloorCanvasColorRoles,
 }
 
-fn collect_interactions(ui: &Ui, rect: Rect, is_hovered: bool, actions: &mut Vec<FloorAction>) {
+fn collect_interactions(ui: &Ui, rect: Rect, actions: &mut Vec<FloorAction>) {
+    let wheel_over_floor = ui.rect_contains_pointer(rect);
     let canvas_view = CanvasViewHandle::default();
     ui.input(|input| {
         let mut last_canvas_point: Option<Point> = None;
@@ -182,22 +202,20 @@ fn collect_interactions(ui: &Ui, rect: Rect, is_hovered: bool, actions: &mut Vec
                 }
                 Event::MouseWheel {
                     delta, modifiers, ..
-                } => {
+                } if wheel_over_floor => {
                     let cursor = input
                         .pointer
                         .hover_pos()
                         .filter(|hover_pos| rect.contains(*hover_pos))
                         .map(|hover_pos| to_canvas_point(rect, hover_pos))
                         .or(last_canvas_point);
-                    if is_hovered || cursor.is_some() {
-                        actions.push(FloorAction::PointerWheelChangedWithContext {
-                            canvas_view,
-                            delta_x: f64::from(delta.x),
-                            delta_y: f64::from(delta.y),
-                            control_modifier: modifiers.ctrl,
-                            position: cursor,
-                        });
-                    }
+                    actions.push(FloorAction::PointerWheelChangedWithContext {
+                        canvas_view,
+                        delta_x: f64::from(delta.x),
+                        delta_y: f64::from(delta.y),
+                        control_modifier: modifiers.ctrl,
+                        position: cursor,
+                    });
                 }
                 Event::Touch { id, phase, pos, .. } if rect.contains(*pos) => {
                     let point = to_canvas_point(rect, *pos);

@@ -793,6 +793,8 @@ fn build_rendered_positions(state: &FloorState) -> Vec<RenderedFloorPosition> {
                 apply_transparency(position.border_color, state.transparency),
             );
             RenderedFloorPosition {
+                orientation_degrees: position.orientation_degrees,
+                head_angle_degrees: position.head_angle_degrees,
                 point: map_floor_coordinate_to_canvas(state, active.x, active.y),
                 fill_color,
                 border_color,

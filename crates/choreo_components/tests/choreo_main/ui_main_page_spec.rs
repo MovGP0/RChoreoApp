@@ -73,13 +73,15 @@ fn ui_main_page_spec() {
         spec.it("exposes all main page interaction labels", |_| {
             let mut errors = Vec::new();
 
-            check_eq!(errors, mode_count(), 6);
+            check_eq!(errors, mode_count(), 8);
             check_eq!(errors, mode_label(0), "View");
             check_eq!(errors, mode_label(1), "Move");
             check_eq!(errors, mode_label(2), "Rotate around center");
             check_eq!(errors, mode_label(3), "Rotate around dancer");
             check_eq!(errors, mode_label(4), "Scale");
             check_eq!(errors, mode_label(5), "Line of sight");
+            check_eq!(errors, mode_label(6), "Body orientation");
+            check_eq!(errors, mode_label(7), "Head position");
 
             assert_no_errors(errors);
         });

@@ -122,11 +122,9 @@ pub fn draw(ui: &mut Ui, state: &ChoreoMainState) -> Vec<ChoreoMainAction> {
         "main_page",
         &drawer_state,
         |ui| {
-            slot_actions.borrow_mut().extend(draw_floor_host_content(
-                ui,
-                &state.floor_state,
-                state.is_choreography_settings_open,
-            ));
+            slot_actions
+                .borrow_mut()
+                .extend(draw_floor_host_content(ui, state));
         },
         |ui| {
             let mut slot_actions = slot_actions.borrow_mut();
@@ -185,13 +183,9 @@ pub fn floor_content_rect(slot_rect: egui::Rect, is_right_drawer_open: bool) -> 
     egui::Rect::from_min_max(slot_rect.min, egui::pos2(right, slot_rect.max.y))
 }
 
-fn draw_floor_host_content(
-    ui: &mut Ui,
-    state: &floor::state::FloorState,
-    is_right_drawer_open: bool,
-) -> Vec<ChoreoMainAction> {
+fn draw_floor_host_content(ui: &mut Ui, state: &ChoreoMainState) -> Vec<ChoreoMainAction> {
     let mut actions: Vec<ChoreoMainAction> = Vec::new();
-    let host_rect = floor_content_rect(ui.max_rect(), is_right_drawer_open);
+    let host_rect = floor_content_rect(ui.max_rect(), state.is_choreography_settings_open);
     ui.set_clip_rect(host_rect);
     ui.set_min_size(host_rect.size());
     ui.painter().rect_filled(
@@ -209,8 +203,13 @@ fn draw_floor_host_content(
     }
     let inner_rect = host_rect.shrink(PANEL_DEBUG_CONTENT_PADDING_PX);
     let _ = ui.scope_builder(UiBuilder::new().max_rect(inner_rect), |ui| {
-        let floor_actions = floor::ui::draw(ui, state);
+        let editing =
+            state.interaction_mode.edits_orientation() && !state.audio_player_state.is_playing;
+        let (floor_actions, response) = floor::ui::draw_canvas(ui, &state.floor_state, editing);
         actions.extend(floor_actions.into_iter().map(map_floor_host_action));
+        if editing && let Some(action) = super::orientation::gesture(ui, &response, state) {
+            actions.push(action);
+        }
     });
     actions
 }

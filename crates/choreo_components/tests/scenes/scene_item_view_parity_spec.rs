@@ -176,3 +176,95 @@ fn scene_item_view_parity_spec() {
     let report = crate::scenes::run_suite(&suite);
     assert!(report.is_success());
 }
+
+#[test]
+fn overscroll_moves_figure_rows_vertically_inside_a_fixed_clip_at_both_ends() {
+    use super::state::SceneItemState;
+    use super::state::ScenesState;
+    use choreo_master_mobile_json::Color;
+    use choreo_master_mobile_json::SceneId;
+
+    let context = egui::Context::default();
+    let palette = crate::material::styling::material_palette::material_palette(false);
+    let marker = Color::from_hex("#FF123456").expect("valid swatch color");
+    let state = ScenesState {
+        visible_scenes: (1..=12)
+            .map(|id| SceneItemState::new(SceneId(id), format!("Figure {id}"), marker.clone()))
+            .collect(),
+        show_timestamps: true,
+        ..ScenesState::default()
+    };
+    let frame = |scroll_y: f32| {
+        let input = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(320.0, 540.0))),
+            events: vec![egui::Event::PointerMoved(pos2(100.0, 100.0))],
+            predicted_dt: 1.0 / 30.0,
+            ..egui::RawInput::default()
+        };
+        let mut output = context.run_ui(input, |root| {
+            root.input_mut(|input| input.smooth_scroll_delta.y = scroll_y);
+            crate::material::styling::material_palette::with_current_material_palette(
+                palette,
+                || {
+                    let _ = super::ui::draw(root, &state);
+                },
+            );
+        });
+        output.textures_delta.clear();
+        for shape in &output.shapes {
+            if let egui::Shape::Rect(row) = &shape.shape
+                && row.rect.height() == scene_row_height_px(true) - 8.0
+                && row.rect.width() > 200.0
+            {
+                let bounds = row.visual_bounding_rect();
+                assert!(
+                    bounds.left() >= shape.clip_rect.left()
+                        && bounds.right() <= shape.clip_rect.right(),
+                    "figure border {bounds:?} extends past {:?}",
+                    shape.clip_rect
+                );
+            }
+        }
+        output
+            .shapes
+            .into_iter()
+            .filter_map(|shape| match shape.shape {
+                egui::Shape::Rect(rect) if rect.fill == Color32::from_rgb(0x12, 0x34, 0x56) => {
+                    Some((rect.rect, shape.clip_rect))
+                }
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+
+    let mut errors = Vec::new();
+    for direction in [1.0, -1.0] {
+        let edge = |rows: Vec<(Rect, Rect)>| {
+            let item = if direction > 0.0 {
+                rows.first()
+            } else {
+                rows.last()
+            };
+            *item.expect("visible figure swatch")
+        };
+        let _ = frame(direction * 1500.0);
+        for _ in 0..24 {
+            let _ = frame(0.0);
+        }
+        let (rest, clip) = edge(frame(0.0));
+        let _ = frame(direction * 60.0);
+        let (bounced, bounce_clip) = edge(frame(direction * 60.0));
+        check!(errors, (bounced.top() - rest.top()) * direction > 0.0);
+        check_eq!(errors, bounced.size(), rest.size());
+        check_eq!(errors, bounced.left(), rest.left());
+        check_eq!(errors, bounce_clip, clip);
+        let (released, release_clip) = edge(frame(0.0));
+        check_eq!(errors, released.size(), rest.size());
+        check_eq!(errors, release_clip, clip);
+        for _ in 0..24 {
+            let _ = frame(0.0);
+        }
+        check_eq!(errors, edge(frame(0.0)), (rest, clip));
+    }
+    assert_no_errors(errors);
+}

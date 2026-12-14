@@ -6,15 +6,19 @@ pub enum InteractionMode {
     RotateAroundDancer,
     Scale,
     LineOfSight,
+    BodyOrientation,
+    HeadPosition,
 }
 
-pub const MODE_OPTIONS: [InteractionMode; 6] = [
+pub const MODE_OPTIONS: [InteractionMode; 8] = [
     InteractionMode::View,
     InteractionMode::Move,
     InteractionMode::RotateAroundCenter,
     InteractionMode::RotateAroundDancer,
     InteractionMode::Scale,
     InteractionMode::LineOfSight,
+    InteractionMode::BodyOrientation,
+    InteractionMode::HeadPosition,
 ];
 
 #[must_use]
