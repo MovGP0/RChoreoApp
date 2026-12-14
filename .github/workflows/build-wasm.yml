@@ -2,6 +2,15 @@ name: Publish website and downloads to GitHub Pages
 
 on:
   workflow_dispatch:
+    inputs:
+      source_run:
+        description: "Successful Build all targets run ID on main (blank to rebuild)"
+        type: string
+        required: false
+      prerelease_tag:
+        description: "Optional new prerelease tag for that run, e.g. v0.1.0-rc.1"
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -12,6 +21,7 @@ concurrency:
 
 jobs:
   build:
+    if: inputs.source_run == '' && inputs.prerelease_tag == ''
     uses: ./.github/workflows/targets.yml
     secrets:
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -19,10 +29,104 @@ jobs:
     with:
       prepare_pages: true
 
+  reuse:
+    name: Verify and package an existing build
+    if: inputs.source_run != '' || inputs.prerelease_tag != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      revision: ${{ steps.source.outputs.revision }}
+    steps:
+      - name: Require a successful main build in this repository
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ inputs.source_run }}
+          TAG: ${{ inputs.prerelease_tag }}
+        run: |
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]] || { echo "::error::Provide a build run ID"; exit 1; }
+          [[ -z "$TAG" || "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-[a-zA-Z0-9]+(\.[a-zA-Z0-9]+)*$ ]] || exit 1
+          workflow=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml" --jq .id)
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" |
+            jq -er --argjson workflow "$workflow" --arg repo "$GITHUB_REPOSITORY" '
+              select(.workflow_id == $workflow and .head_repository.full_name == $repo
+                and .head_branch == "main" and .event == "push" and .conclusion == "success")
+              | .head_sha')
+          echo "revision=$sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.source.outputs.revision }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.source_run }}
+          pattern: rchoreo_*
+          merge-multiple: true
+          path: artifacts
+      - uses: actions/download-artifact@v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.source_run }}
+          name: downloads
+          path: verified
+      - name: Require the original download checksums
+        run: |
+          GITHUB_SHA="$(git rev-parse HEAD)" python3 scripts/package_site.py artifacts site
+          cmp verified/SHA256SUMS site/downloads/SHA256SUMS
+          (cd site/downloads && sha256sum --check SHA256SUMS)
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  prerelease:
+    name: Publish the tested packages as a prerelease
+    needs: reuse
+    if: inputs.prerelease_tag != ''
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.source_run }}
+          pattern: "rchoreo_*-*"
+          merge-multiple: true
+      - uses: actions/download-artifact@v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.source_run }}
+          name: downloads
+      - name: Create a prerelease at the verified commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.prerelease_tag }}
+          REVISION: ${{ needs.reuse.outputs.revision }}
+        run: |
+          sha256sum --check SHA256SUMS
+          gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" |
+            jq -e --arg ref "refs/tags/$TAG" 'all(.[]; .ref != $ref)' >/dev/null || {
+              echo "::error::Choose a new prerelease tag"
+              exit 1
+            }
+          gh release create "$TAG" --target "$REVISION" --prerelease \
+            --title "ChoreoApp $TAG" --generate-notes \
+            --notes "Test build for Windows, Linux, macOS, Android and the web. See the [illustrated guide](https://github.com/$GH_REPO/wiki) for a practice routine. Back up your work before testing. Android builds signed with different keys require a fresh installation." \
+            rchoreo_*.zip ChoreoApp-*.exe ChoreoApp-*.apk SHA256SUMS
+
   deploy:
     name: Deploy Pages
     runs-on: ubuntu-24.04
-    needs: build
+    needs: [build, reuse, prerelease]
+    if: >-
+      !cancelled() &&
+      (needs.build.result == 'success' || needs.reuse.result == 'success') &&
+      (inputs.prerelease_tag == '' || needs.prerelease.result == 'success')
     permissions:
       pages: write
       id-token: write

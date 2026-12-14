@@ -8,7 +8,7 @@ The [project website](https://movgp0.github.io/RChoreoApp/) changes only when a 
 | --- | --- | --- |
 | Validate a change or download test builds | [Build all targets](../.github/workflows/build.yml) | Pull requests, pushes to `main`, pushes of `v*` tags and manual runs. Builds all targets and assembles the site. |
 | Publish a versioned GitHub Release | [Build all targets](../.github/workflows/build.yml) | A pushed `v*` tag also creates or updates the release. A rerun replaces matching assets. Pages stays unchanged. |
-| Update the public website | [Publish website and downloads to GitHub Pages](../.github/workflows/build-wasm.yml) | Manual dispatch only. Rebuilds the selected revision, tests the site and deploys to the `github-pages` environment. |
+| Update the public website | [Publish website and downloads to GitHub Pages](../.github/workflows/build-wasm.yml) | Manual dispatch only. Reuse an approved build or rebuild the selected revision. |
 
 Both entry points call [targets.yml](../.github/workflows/targets.yml). Check the matrix there for exact Rust target triples, [hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) and pinned packaging tools.
 
@@ -52,9 +52,18 @@ apksigner verify --print-certs ChoreoApp-android.apk
 
 1. Review the revision on `main`. Check the workspace version in [Cargo.toml](../Cargo.toml), the Android package metadata and signing configuration. For a version release, match the tag to the workspace version before pushing the tag.
 2. In repository **Settings → Pages**, set the source to **GitHub Actions**. Check any branch and approval rules for the `github-pages` environment. The deploy job requires `pages: write` and `id-token: write`.
-3. Under **Actions → Publish website and downloads to GitHub Pages**, choose **Run workflow**, select the reviewed `main` revision or an allowed release tag and start the run. Approve the environment if required.
+3. Under **Actions → Publish website and downloads to GitHub Pages**, choose **Run workflow**. For a fresh build of the selected branch or tag, leave both fields blank. To publish tested files, use the run ID described below. Start the workflow and approve the environment if required.
 4. Wait for **Deploy Pages** to succeed. Packaging checks Windows executable architectures, Android libraries, web assets and hashes. The browser test checks narrow and wide layouts, download links and startup under the project path.
 5. Check the version and revision on the [homepage](https://movgp0.github.io/RChoreoApp/). Launch the editor, open the [practice ZIP](https://raw.githubusercontent.com/wiki/MovGP0/RChoreoApp/examples/Four-corners.zip) and verify playback through 0:04. Download the three files and check them against the published hashes.
+
+### Publish the same files on Pages and in a prerelease
+
+1. Find a successful **Build all targets** run triggered by a push to `main`. Copy the number after `/actions/runs/` in its URL. The original build artifacts must still be available.
+2. Select `main` in the Pages workflow and enter that number in **source_run**. The workflow checks the run's repository, branch, event, workflow and success status. It checks out that exact commit, assembles the site and compares the checksums with the tested downloads.
+3. To also create a public prerelease at that commit, enter an unused tag such as `v0.1.0-rc.1` in **prerelease_tag**. Leave the tag empty for a website-only deployment. The APK, EXEs and hashes are identical across both destinations. This avoids signing a second APK with another temporary key.
+4. If the release succeeds and deployment fails, repeat with the same run ID and an empty tag. Reusing the existing tag is rejected.
+
+### Public files
 
 The published paths are relative to `https://movgp0.github.io/RChoreoApp/`.
 
