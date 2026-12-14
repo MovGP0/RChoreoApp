@@ -15,7 +15,6 @@ use crate::audio_player::state::AudioPlayerChoreographyScene;
 use crate::audio_player::state::AudioPlayerScene;
 use crate::audio_player::types::AudioPlayerSample;
 use crate::choreography_settings::actions::ChoreographySettingsAction;
-use crate::choreography_settings::state::SelectedSceneState;
 use crate::observability::SpanGuard;
 use crate::observability::current_trace_context;
 use crate::observability::start_button_action_span;
@@ -35,6 +34,7 @@ use super::messages::ShowDialogCommand;
 use super::open_audio_behavior;
 use super::reducer::interaction_mode_from_index;
 use super::reducer::map_global_interaction_mode;
+use super::reducer::map_selected_scene_state;
 use super::reducer::reduce;
 use super::reducer::reduce_with_behaviors;
 use super::reducer::sync_audio_position_internal;
@@ -712,17 +712,6 @@ pub(crate) fn poll_audio_runtime(
     state.audio_player_state.has_player
         && (state.audio_player_state.is_playing
             || state.audio_player_state.pending_seek_position.is_some())
-}
-
-fn map_selected_scene_state(scene: &choreo_models::SceneModel) -> SelectedSceneState {
-    SelectedSceneState {
-        scene_id: scene.scene_id,
-        name: scene.name.clone(),
-        text: scene.text.clone().unwrap_or_default(),
-        fixed_positions: scene.fixed_positions,
-        timestamp: scene.timestamp.as_deref().and_then(parse_timestamp_seconds),
-        color: scene.color.clone(),
-    }
 }
 
 fn map_audio_player_scenes(choreography: &ChoreographyModel) -> Vec<AudioPlayerScene> {

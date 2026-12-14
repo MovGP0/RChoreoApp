@@ -12,6 +12,7 @@ use crate::dancers::actions::DancersAction;
 use crate::dancers::state as dancers_state;
 use crate::floor::state::FloorPosition;
 use crate::floor::state::SceneRenderPosition;
+use crate::scenes::state::parse_timestamp_seconds;
 use crate::settings::actions::SettingsAction;
 use choreo_master_mobile_json::Color;
 use choreo_master_mobile_json::DancerId;
@@ -38,8 +39,10 @@ pub fn reduce_with_behaviors(state: &mut ChoreoMainState, action: ChoreoMainActi
             state.content = MainContent::Main;
             state.is_nav_open = false;
             state.is_choreography_settings_open = false;
-            state.is_audio_player_open = false;
-            sync_choreography_settings_projection(state);
+            // The desktop can already have opened a file and its music before the first frame.
+            if state.scene_models.is_empty() {
+                sync_choreography_settings_projection(state);
+            }
         }
         ChoreoMainAction::ToggleNav => {
             state.is_nav_open = !state.is_nav_open;
@@ -152,7 +155,8 @@ pub fn reduce_with_behaviors(state: &mut ChoreoMainState, action: ChoreoMainActi
         }
         ChoreoMainAction::SelectScene { index } => {
             select_scene_internal(state, index, false);
-            sync_choreography_settings_projection(state);
+            sync_selected_scene_projection(state);
+            refresh_floor_projection(state);
         }
         ChoreoMainAction::UpdateAudioPosition { seconds } => {
             sync_audio_position_internal(state, seconds);
@@ -348,10 +352,11 @@ pub(crate) fn sync_audio_position_internal(state: &mut ChoreoMainState, seconds:
         .max_by(|(_, left), (_, right)| left.total_cmp(right))
         .map(|(index, _)| index);
 
-    if let Some(index) = target_scene {
+    if let Some(index) = target_scene
+        && state.selected_scene_index != Some(index)
+    {
         select_scene_internal(state, index, true);
-        sync_choreography_settings_projection(state);
-        return;
+        sync_selected_scene_projection(state);
     }
 
     refresh_floor_projection(state);
@@ -369,21 +374,26 @@ fn sync_choreography_settings_projection(state: &mut ChoreoMainState) {
         .enumerate()
         .map(|(index, scene)| map_scene_state_to_model(index, scene, &existing_scenes))
         .collect();
+    state.scene_models = state
+        .choreography_settings_state
+        .choreography
+        .scenes
+        .clone();
+    sync_selected_scene_projection(state);
+    refresh_floor_projection(state);
+}
+
+fn sync_selected_scene_projection(state: &mut ChoreoMainState) {
     state.choreography_settings_state.selected_scene = state
         .selected_scene_index
-        .and_then(|index| make_selected_scene_state(index, &state.scenes, &existing_scenes));
+        .and_then(|index| state.scene_models.get(index))
+        .map(map_selected_scene_state);
     crate::choreography_settings::reducer::reduce(
         &mut state.choreography_settings_state,
         ChoreographySettingsAction::UpdateSelectedScene(
             UpdateSelectedSceneAction::SyncFromSelected,
         ),
     );
-    state.scene_models = state
-        .choreography_settings_state
-        .choreography
-        .scenes
-        .clone();
-    refresh_floor_projection(state);
 }
 
 fn sync_main_state_from_choreography_settings(state: &mut ChoreoMainState) {
@@ -959,29 +969,15 @@ fn map_scene_state_to_model(
     }
 }
 
-fn make_selected_scene_state(
-    index: usize,
-    scenes: &[super::state::SceneState],
-    existing_scenes: &[SceneModel],
-) -> Option<SelectedSceneState> {
-    let scene = scenes.get(index)?;
-    let scene_id = synthetic_scene_id(index);
-    let existing_scene = existing_scenes
-        .iter()
-        .find(|existing| existing.scene_id == scene_id);
-
-    Some(SelectedSceneState {
-        scene_id,
+pub(super) fn map_selected_scene_state(scene: &SceneModel) -> SelectedSceneState {
+    SelectedSceneState {
+        scene_id: scene.scene_id,
         name: scene.name.clone(),
-        text: existing_scene
-            .and_then(|value| value.text.clone())
-            .unwrap_or_default(),
-        fixed_positions: existing_scene.is_some_and(|value| value.fixed_positions),
-        timestamp: scene.timestamp_seconds,
-        color: existing_scene
-            .map(|value| value.color.clone())
-            .unwrap_or_else(Color::transparent),
-    })
+        text: scene.text.clone().unwrap_or_default(),
+        fixed_positions: scene.fixed_positions,
+        timestamp: parse_scene_timestamp(scene.timestamp.as_deref()),
+        color: scene.color.clone(),
+    }
 }
 
 fn synthetic_scene_id(index: usize) -> SceneId {
@@ -989,7 +985,7 @@ fn synthetic_scene_id(index: usize) -> SceneId {
 }
 
 fn parse_scene_timestamp(value: Option<&str>) -> Option<f64> {
-    value.and_then(|text| text.parse::<f64>().ok())
+    value.and_then(parse_timestamp_seconds)
 }
 
 fn format_scene_timestamp(value: f64) -> String {

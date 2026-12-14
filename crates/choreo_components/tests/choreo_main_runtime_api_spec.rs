@@ -201,6 +201,111 @@ fn runtime_uses_pick_choreo_handler_to_load_selected_file() {
 }
 
 #[test]
+fn startup_keeps_the_audio_panel_and_timestamps_for_an_external_file() {
+    let file = create_temp_file("choreo");
+    write_test_wav(&file.path().with_extension("wav"));
+    fs::write(
+        file.path(),
+        r#"{
+        "Settings": {"MusicPathRelative": "test.wav"},
+        "Floor": {}, "Roles": [], "Dancers": [],
+        "Scenes": [{"Name": "Start", "Timestamp": "00:00:00.1250000"}]
+    }"#,
+    )
+    .expect("test choreography should be written");
+
+    let runtime = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies::default());
+    runtime.route_external_file_path(&file.path().to_string_lossy());
+    runtime.dispatch(ChoreoMainAction::Initialize);
+
+    let state = runtime.state();
+    let state = state.borrow();
+    let mut errors = Vec::new();
+    check!(errors, state.audio_player_state.has_player);
+    check!(errors, state.is_audio_player_open);
+    check_eq!(
+        errors,
+        state
+            .scene_models
+            .first()
+            .and_then(|scene| scene.timestamp.as_deref()),
+        Some("00:00:00.1250000")
+    );
+    assert_no_errors(errors);
+}
+
+#[test]
+fn playback_follows_imported_clock_timestamps_through_a_hold_and_spline() {
+    let runtime = ChoreoMainRuntime::new(ChoreoMainRuntimeDependencies::default());
+    let contents = r#"{
+        "Settings": {},
+        "Floor": {"SizeFront": 5, "SizeBack": 5, "SizeLeft": 5, "SizeRight": 5},
+        "Roles": [{"$id": "1"}],
+        "Dancers": [{"$id": "2", "Role": {"$ref": "1"}, "Shortcut": "A"}],
+        "Scenes": [
+            {"Name": "Start", "Timestamp": "00:00:00.0000000",
+             "Positions": [{"Dancer": {"$ref": "2"}, "X": 0, "Y": 0}]},
+            {"Name": "Leave", "Timestamp": "00:00:05.8000000",
+             "Positions": [{"Dancer": {"$ref": "2"}, "X": 0, "Y": 0,
+                            "BX": 0, "BY": 4, "CX": 4, "CY": 4}]},
+            {"Name": "Arrive", "Timestamp": "00:00:21.5000000",
+             "Positions": [{"Dancer": {"$ref": "2"}, "X": 4, "Y": 0}]}
+        ]
+    }"#;
+    runtime.dispatch(ChoreoMainAction::RequestOpenChoreo(OpenChoreoRequested {
+        file_path: None,
+        file_name: Some("spline.choreo".to_string()),
+        contents: contents.to_string(),
+    }));
+
+    let sample = |position| {
+        runtime.dispatch(ChoreoMainAction::AudioPlayerAction(
+            AudioPlayerAction::PlayerPositionSampled { position },
+        ));
+        runtime.dispatch(ChoreoMainAction::AudioPlayerAction(
+            AudioPlayerAction::PublishPositionIfChanged,
+        ));
+        runtime
+            .state()
+            .borrow()
+            .floor_state
+            .rendered_positions
+            .first()
+            .expect("the imported dancer should appear on the floor")
+            .point
+    };
+
+    let mut errors = Vec::new();
+    let start = sample(0.0);
+    let held = sample(4.0);
+    check_eq!(errors, held, start);
+    let midpoint = sample(13.65);
+    {
+        let state = runtime.state();
+        let state = state.borrow();
+        check_eq!(errors, state.selected_scene_index, Some(1));
+        check!(errors, state.floor_state.interpolated_positions.first().is_some_and(
+            |point| (point.x - 2.0).abs() < 0.001 && (point.y - 3.0).abs() < 0.001
+        ));
+    }
+    let end = sample(21.5);
+    check!(errors, start.x < midpoint.x && midpoint.x < end.x);
+    check!(errors, midpoint.y < start.y && midpoint.y < end.y);
+    let state = runtime.state();
+    let state = state.borrow();
+    check_eq!(errors, state.selected_scene_index, Some(2));
+    check_eq!(
+        errors,
+        state
+            .scene_models
+            .get(1)
+            .and_then(|scene| scene.timestamp.as_deref()),
+        Some("00:00:05.8000000")
+    );
+    assert_no_errors(errors);
+}
+
+#[test]
 fn runtime_saves_current_choreography_back_to_last_opened_file() {
     let temp_file = create_temp_file("choreo");
     let mut choreography = ChoreographyModel {

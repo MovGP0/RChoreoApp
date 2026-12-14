@@ -111,6 +111,16 @@ This document defines all synchronization scenarios for the current/selected tim
 - Pending seek guard prevents immediate overwrite by stale actor sample.
 - Final steady state converges: actor position, slider value, selected scene, floor positions.
 
+### 13. Playback of an imported choreography with clock timestamps
+- Open a file with identical opening positions at `00:00:00.0000000` and `00:00:05.8000000`, then a spline to the next position at `00:00:21.5000000`.
+- The dancer holds still until 5.8 seconds, reaches the spline midpoint at 13.65 seconds, and arrives at the next position at 21.5 seconds.
+- Playback and seeking preserve the original scene timestamps and positions.
+- Covered by `playback_follows_imported_clock_timestamps_through_a_hold_and_spline`.
+
+### 14. Starting the app with a choreography and linked music
+- When a file opens before the first frame, initialization keeps the loaded music controls visible and preserves the imported timestamps.
+- Covered by `startup_keeps_the_audio_panel_and_timestamps_for_an_external_file`.
+
 ## Floor Update Requirements
 - Floor redraw must happen on:
 - Scene selection change.
