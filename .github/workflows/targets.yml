@@ -100,8 +100,19 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Set up Android SDK and NDK
+        shell: bash
         run: |
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.14206865"
+          # Hosted runners install the SDK components but may omit sdkmanager from PATH.
+          if [[ ! -s "$ANDROID_HOME/platforms/android-36/android.jar" ||
+                ! -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" ||
+                ! -s "$ANDROID_HOME/ndk/29.0.14206865/source.properties" ]]; then
+            managers=("$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager)
+            "${managers[-1]}" "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.14206865"
+          fi
+          test -s "$ANDROID_HOME/platforms/android-36/android.jar"
+          test -s "$ANDROID_HOME/build-tools/36.0.0/lib/d8.jar"
+          test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          test -s "$ANDROID_HOME/ndk/29.0.14206865/source.properties"
           echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
           echo "ANDROID_JAR=$ANDROID_HOME/platforms/android-36/android.jar" >> "$GITHUB_ENV"
