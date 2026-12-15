@@ -4,11 +4,15 @@ on:
   workflow_dispatch:
     inputs:
       source_run:
-        description: "Successful Build all targets run ID on main (blank to rebuild)"
+        description: "Successful Build all targets run ID on main (leave all fields empty to rebuild)"
         type: string
         required: false
       prerelease_tag:
         description: "Optional new prerelease tag for that run, e.g. v0.1.0-rc.1"
+        type: string
+        required: false
+      release_tag:
+        description: "Existing release for a website-only update (leave both fields above empty)"
         type: string
         required: false
 
@@ -21,7 +25,7 @@ concurrency:
 
 jobs:
   build:
-    if: inputs.source_run == '' && inputs.prerelease_tag == ''
+    if: inputs.source_run == '' && inputs.prerelease_tag == '' && inputs.release_tag == ''
     uses: ./.github/workflows/targets.yml
     secrets:
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -31,7 +35,7 @@ jobs:
 
   reuse:
     name: Verify and package an existing build
-    if: inputs.source_run != '' || inputs.prerelease_tag != ''
+    if: inputs.release_tag == '' && (inputs.source_run != '' || inputs.prerelease_tag != '')
     runs-on: ubuntu-24.04
     permissions:
       actions: read
@@ -124,13 +128,48 @@ jobs:
             --notes "Test build for Windows, Linux, macOS, Android and the web. See the [illustrated guide](https://github.com/$GH_REPO/wiki) for a practice routine. Back up your work before testing. Android builds signed with different keys require a fresh installation." \
             rchoreo_*.zip ChoreoApp-*.exe ChoreoApp-*.apk SHA256SUMS
 
+  refresh:
+    name: Package the current website with published release files
+    if: inputs.release_tag != ''
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Validate release selection
+        env:
+          TAG: ${{ inputs.release_tag }}
+          OTHER_INPUTS: ${{ inputs.source_run }}${{ inputs.prerelease_tag }}
+        run: |
+          [[ -z "$OTHER_INPUTS" ]] || { echo "::error::Select a release or a run, not both"; exit 1; }
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9]+(\.[a-zA-Z0-9]+)*)?$ ]] || exit 1
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Download and verify published assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" |
+            jq -er 'select(.draft == false) | .assets[] |
+              select(.name | test("^(rchoreo_[a-z0-9_-]+[.]zip|ChoreoApp-android[.]apk|SHA256SUMS)$")) |
+              ((.digest | ltrimstr("sha256:")) + "  " + .name)' > release.sha256
+          gh release download "$TAG" --dir artifacts -p 'rchoreo_*.zip' -p ChoreoApp-android.apk -p SHA256SUMS
+          (cd artifacts && sha256sum --check ../release.sha256)
+          mv artifacts/ChoreoApp-android.apk artifacts/rchoreo_android.apk
+          revision=$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$TAG" --jq .sha)
+          GITHUB_SHA="$revision" RELEASE_VERSION="${TAG#v}" python3 scripts/package_site.py artifacts site
+          (cd site/downloads && sha256sum --check ../../artifacts/SHA256SUMS && sha256sum --check SHA256SUMS)
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
   deploy:
     name: Deploy Pages
     runs-on: ubuntu-24.04
-    needs: [build, reuse, prerelease]
+    needs: [build, reuse, prerelease, refresh]
     if: >-
       !cancelled() &&
-      (needs.build.result == 'success' || needs.reuse.result == 'success') &&
+      (needs.build.result == 'success' || needs.reuse.result == 'success' || needs.refresh.result == 'success') &&
       (inputs.prerelease_tag == '' || needs.prerelease.result == 'success')
     permissions:
       pages: write

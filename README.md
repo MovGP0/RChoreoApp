@@ -3,7 +3,7 @@
 [Open ChoreoApp and download the latest published build](https://movgp0.github.io/RChoreoApp/)
 
 - [Illustrated user guide](https://github.com/MovGP0/RChoreoApp/wiki) includes a practice routine and release screenshots.
-- [Installation and first rehearsal](docs/Installation.md) covers the browser, Windows x64, Windows ARM64 and Android sideloading.
+- [Installation and first rehearsal](docs/Installation.md) covers the browser, Windows, Linux, macOS and Android sideloading.
 - [GitHub builds and manual Pages deployment](docs/Publishing.md) explains the build matrix, Android signing, releases and rollback.
 - [Store publishing](docs/AppStores.md) covers Microsoft Store, Google Play, Mac App Store and the iOS App Store.
 

@@ -21,6 +21,26 @@ def verify_executable(path, expected_machine):
             raise ValueError(f"Incorrect Windows architecture for {path}")
 
 
+def verify_desktop_zip(path, platform, arch):
+    with ZipFile(path) as archive:
+        entry = archive.getinfo("rchoreo_desktop")
+        if not (entry.external_attr >> 16) & 0o111:
+            raise ValueError(f"Missing executable permission in {path}")
+        with archive.open(entry) as binary:
+            header = binary.read(20)
+
+    if platform == "linux":
+        # Little-endian ELF64, followed by the machine type at offset 18.
+        machine = {"x64": 62, "arm64": 183}[arch]
+        valid = header.startswith(b"\x7fELF\x02\x01") and header[18:20] == struct.pack("<H", machine)
+    else:
+        # Single-architecture Mach-O 64-bit magic and CPU type.
+        cpu = {"x64": 0x01000007, "arm64": 0x0100000C}[arch]
+        valid = header.startswith(struct.pack("<II", 0xFEEDFACF, cpu))
+    if not valid:
+        raise ValueError(f"Incorrect {platform} architecture for {path}")
+
+
 def package(artifacts, output):
     shutil.copytree(ROOT / "website", output)
     downloads = output / "downloads"
@@ -37,6 +57,10 @@ def package(artifacts, output):
             with archive.open("rchoreo_desktop.exe") as binary, path.open("wb") as target:
                 shutil.copyfileobj(binary, target)
         verify_executable(path, machine)
+        for platform in ("linux", "macos"):
+            archive_path = artifacts / f"rchoreo_desktop-{platform}-{arch}.zip"
+            verify_desktop_zip(archive_path, platform, arch)
+            shutil.copyfile(archive_path, downloads / archive_path.name)
 
     apk = downloads / "ChoreoApp-android.apk"
     shutil.copyfile(artifacts / "rchoreo_android.apk", apk)
@@ -47,7 +71,9 @@ def package(artifacts, output):
 
     html = output / "index.html"
     page = html.read_text(encoding="utf-8")
-    version = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8-sig"))["workspace"]["package"]["version"]
+    version = os.environ.get("RELEASE_VERSION") or tomllib.loads(
+        (ROOT / "Cargo.toml").read_text(encoding="utf-8-sig")
+    )["workspace"]["package"]["version"]
     page = page.replace("{{version}}", version).replace("{{revision}}", os.environ["GITHUB_SHA"][:8])
     checksums = []
     for path in sorted(downloads.iterdir()):
@@ -62,7 +88,8 @@ def package(artifacts, output):
     (downloads / "SHA256SUMS").write_bytes("".join(checksums).encode())
     html.write_text(page, encoding="utf-8")
     icons = ROOT / "crates/material3/assets/icons"
-    for icon in ("Android", "MicrosoftWindows", "Github", "DownloadOutline", "ArrowTopRight"):
+    for icon in ("Android", "MicrosoftWindows", "Linux", "Apple", "FileCheckOutline",
+                 "Github", "DownloadOutline", "ArrowTopRight"):
         shutil.copyfile(icons / f"{icon}.svg", output / f"{icon}.svg")
 
 

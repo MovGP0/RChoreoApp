@@ -29,33 +29,36 @@ input { flex: 1; accent-color: #8ee4d9; min-width: 35px; cursor: pointer; margin
 :focus-visible { outline: 3px solid #d06d30; outline-offset: 4px }
 h2 { font-size: 32px; letter-spacing: -.04em }
 .section-title span, footer, small { color: #50686e; font-size: 14px }
-.files { display: grid; gap: 16px; grid-template-columns: repeat(3, 1fr); margin: 22px 0 }
-.files a { background: #fff; padding: 22px; gap: 16px; border: 1px solid #d6dddb; border-radius: 15px; font-size: 18px; font-weight: 650; letter-spacing: -.025em }
+.files { display: grid; gap: 12px; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(2, 1fr); grid-auto-flow: column; margin: 24px 0 }
+.files a { background: #fff; padding: 18px 12px; gap: 12px; border: 1px solid #d6dddb; border-radius: 15px; font-size: 16px; font-weight: 650; letter-spacing: -.025em }
 .files a:hover { background: #edf9f6; border-color: var(--teal) }
-.files img { width: 34px; opacity: .8 }
+.files img { width: 30px; opacity: .8 }
 .files small { display: block; font-weight: 400; letter-spacing: normal; margin-top: 3px }
 .files i { width: 24px; height: 24px; margin-left: auto; background-color: var(--teal); mask: url("./DownloadOutline.svg") center/contain no-repeat }
 footer { margin-bottom: 36px; flex-wrap: wrap; gap: 12px; color: var(--teal); font-weight: 550 }
+@media (max-width: 1152px) {
+  .files { grid-template-columns: repeat(2, 1fr); grid-template-rows: none; grid-auto-flow: row }
+  .files a { padding: 12px }
+}
 @media (max-width: 940px) {
-  .files a { padding: 16px; gap: 9px; font-size: 16px }
-  .files img { width: 26px }
   figure { padding: 12px }
 }
 @media (max-width: 800px) {
   body { max-width: 560px }
-  .hero, .files { grid-template-columns: 1fr }
+  .hero { grid-template-columns: 1fr }
   .hero { gap: 32px; margin: 38px 0 }
   h1 { font-size: clamp(40px,10.5vw,60px) }
   .intro { max-width: 32em; margin: 16px 0 22px }
-  .files { gap: 10px }
-  .files a { padding: 15px 20px; font-size: 18px; gap: 16px }
-  .files img { width: 32px }
   nav { gap: 14px; font-size: 14px }
   .brand { font-size: 20px; gap: 5px }
   header { padding: 15px 0 }
   nav img { display: none }
   h2 { font-size: 26px }
   footer { margin-bottom: 24px }
+}
+@media (max-width: 576px) {
+  .files { grid-template-columns: 1fr }
+  .files a { padding: 12px 24px; font-size: 17px }
 }
 @media (max-width: 390px) {
   .brand img { width: 28px }
